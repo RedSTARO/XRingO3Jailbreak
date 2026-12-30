@@ -66,6 +66,16 @@ cd native && ./build.sh
 ## 已验证
 
 - `assembleDebug` 通过；APK 含 13 件 jniLibs helper 与 28 件资产。
+- **lhasa 真机**（10.209.31.97:5555，2608BPX34C，Android 17 / SDK 37，内核
+  `6.18.21-android17-5-gc3cd730ba182-abogki587179908-4k`）：装机后主页闸门放行、
+  绿钩亮起（kernelsu/ksufd 在 shell 域均 Live；App 域因 SELinux 读不到
+  `/proc/modules`，RootProbe 按 `/sys/module` 多源判定并披露来源）。
+  已知限制：native 符号表尚未覆盖 `abogki587179908` build，三方案在该 build 上
+  由原生门禁报告精确诊断（98260 `TARGET_PROFILE_GATE_FAIL`、143204
+  `PROFILE_RUNTIME_FAILED`），待补表。
+- **外观统一**（session-4b27527a 结论落地）：纯黑/纯白页面背景 + 悬浮灰卡片、
+  状态卡圆环绿钩右下裁切、大标题顶栏、单色图标、蓝色主控件、浮动导航栏；
+  模拟器与真机截图核对通过。
 - 模拟器（emulator-5554，Android 17 / SDK 37 / arm64，内核 6.1.157-android14）：
   主页内核/机型不符卡片、系统信息卡、管理器状态卡、方案页三卡选择、执行页 P1/P2/P3 与日志终端、
   门禁拒绝（红色失败 chip + 终端 `[-]` 日志）均正常；「模拟已提权」开关下主页显示 KernelSU 风格绿钩。
