@@ -248,8 +248,17 @@ class PrivilegeEngine(private val context: Context) {
                 "DECOY_INCOMPLETE_RETRY" to "1",
             )
             if (round % 2 == 1) env["NO_ROT"] = "1"
+            // lhasa 为 10 核三簇拓扑（0-3 小核 / 4-7 大核 / 8-9 超大核），exploit 的
+            // cpu 偏好表只覆盖 0-7 且混簇取核；跨簇迁移会扰动竞态窗口时序
+            // （lhasa 实测 tcp softirq panic 的怀疑点）。按轮奇偶同簇分配，
+            // 与跨重启 token 轮换配合探索两个簇。
+            val clusterBase = if (round % 2 == 0) 4 else 0
+            env["OLD_CPU"] = clusterBase.toString()
+            env["MORPH_CPU"] = (clusterBase + 1).toString()
+            env["V_CPU"] = (clusterBase + 2).toString()
+            env["Q_CPU"] = (clusterBase + 3).toString()
             LogBus.append("")
-            LogBus.append("========== 第 $round/${scheme.autoRounds} 轮 portShift=$portShift delay=${env["DELAY_US"]} ==========")
+            LogBus.append("========== 第 $round/${scheme.autoRounds} 轮 portShift=$portShift delay=${env["DELAY_US"]} cpus=${clusterBase}-${clusterBase + 3} ==========")
 
             val roundLogFile = File(externalLogDir, "chain_round_$round.log")
             val pb = ProcessBuilder(
