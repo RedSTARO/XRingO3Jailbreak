@@ -33,12 +33,17 @@ import top.yukonga.miuix.kmp.basic.NavigationBar
 import top.yukonga.miuix.kmp.basic.NavigationBarItem
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** 应用外壳：顶栏（含状态 chip 与返回）+ 内容区 + 底部导航，全页面统一 KernelSU 风格。 */
 @Composable
 fun AppShell(app: AppState, actions: AppActions) {
     BackHandler(enabled = app.runScreenOpen) { actions.onCloseRun() }
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MiuixTheme.colorScheme.background),
+    ) {
         TopAppBar(
             title = "XRingO3 提权",
             subtitle = if (app.runScreenOpen) app.scheme.cveId else statusLine(app),

@@ -105,10 +105,10 @@ class MainActivity : ComponentActivity() {
         val variant = app.variant
         val info = runCatching { packageManager.getPackageInfo(variant.managerPackage, 0) }.getOrNull()
         main.post {
-            // versionName 可能是 "v3.3.2" 或 "3.3.2"，统一去掉前缀 v 再比。
+            // versionName 可能是 "v3.3.2" 或 "3.3.2"，统一去掉前缀 v 再比与展示。
             val raw = info?.versionName?.trim().orEmpty()
             val norm = raw.removePrefix("v").removePrefix("V")
-            app.managerVersion = raw.ifEmpty { null }
+            app.managerVersion = norm.ifEmpty { null }
             app.managerState = when {
                 info == null -> KsuManagerState.NOT_INSTALLED
                 norm == variant.managerVersion -> KsuManagerState.OK

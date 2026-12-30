@@ -49,7 +49,8 @@ fun RootStatusCard(
     onClick: () -> Unit,
 ) {
     when {
-        rootReady && !compat.blocked -> {
+        // 模拟已提权是 UI 预览开关：即便内核闸门不符也强制显示绿钩。
+        rootReady -> {
             val statusColors = xringStatusColors()
             Card(
                 modifier = Modifier.fillMaxWidth(),
