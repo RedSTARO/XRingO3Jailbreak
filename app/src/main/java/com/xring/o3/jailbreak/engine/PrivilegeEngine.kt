@@ -145,8 +145,14 @@ class PrivilegeEngine(private val context: Context) {
         // helper 的兜底约定：按自身目录找 libksuloader.so（.paths 缺失时生效）。
         copyExecAtomic(File(loaderBin), File(filesDir, "libksuloader.so"))
 
+        // 143204 profile 按内核 build 选表：lhasa（abogki587179908）用专属 profile，
+        // 其余 GKI build 用 violin profile。两者结构偏移一致，只有 release 与 sym_* 不同。
+        val profileAsset =
+            if (kernelVersion().endsWith("-abogki587179908-4k")) "uar_profile_lhasa.json"
+            else "uar_profile.json"
         val profileFile = File(filesDir, "uar_profile.json")
-        writeAssetAtomic("uar_profile.json", profileFile)
+        writeAssetAtomic(profileAsset, profileFile)
+        LogBus.append("[*] 143204 profile=$profileAsset")
 
         val marker = File(filesDir, "ksu_marker.txt")
         val pathsFile = File(marker.absolutePath + ".paths")
