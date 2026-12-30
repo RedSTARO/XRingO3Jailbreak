@@ -102,6 +102,17 @@ class MainActivity : ComponentActivity() {
         Shizuku.addBinderDeadListener(binderDead)
         Shizuku.addRequestPermissionResultListener(permissionResult)
         refreshShizuku()
+        // 143204 跨重启重试：panic 整机重启会连带杀掉 App；下次启动若 token 仍在
+        // 且 root 未就绪，自动重试一次（引擎按 token 轮换参数组续跑）。
+        main.postDelayed({
+            val token = File(filesDir, "uar_retry_token")
+            if (app.scheme == CveScheme.CVE_143204 && token.exists() && !app.rootReady &&
+                !app.busy && app.runState == RunState.IDLE
+            ) {
+                LogBus.append("[*] 143204 上次被重启打断：启动后自动重试（参数轮换）")
+                startExploit()
+            }
+        }, 1500)
         setContent {
             XringTheme(mode = app.colorSchemeMode) {
                 AppShell(app, actions)

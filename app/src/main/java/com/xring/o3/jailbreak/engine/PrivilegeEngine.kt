@@ -212,7 +212,18 @@ class PrivilegeEngine(private val context: Context) {
         val delays = listOf("75", "75", "50", "90", "60", "75")
         val portShifts = listOf(0, 1000, 2000, 3000, 4000, 5000)
 
-        for (round in 1..scheme.autoRounds) {
+        // 跨重启重试 token：panic 会整机重启、内存里的轮次进度丢失。每轮开始
+        // 写入当前轮 0-based 下标；下次启动从下一组参数续跑（轮换避开同参数再崩）。
+        val retryToken = File(filesDir, "uar_retry_token")
+        val resumeFrom = runCatching { retryToken.readText().trim().toInt() + 1 }
+            .getOrDefault(0).coerceIn(0, scheme.autoRounds - 1)
+        if (resumeFrom != 0) {
+            LogBus.append("[*] 检测到上次重启打断：从第 ${resumeFrom + 1}/${scheme.autoRounds} 组参数续跑（轮换）")
+        }
+
+        for (roundIdx in resumeFrom until resumeFrom + scheme.autoRounds) {
+            val round = roundIdx + 1
+            writeTextAtomic(retryToken, roundIdx.toString())
             if (marker.exists()) marker.delete()
             val slideFile = File(marker.absolutePath + ".slide")
             if (slideFile.exists()) slideFile.delete()
@@ -271,6 +282,7 @@ class PrivilegeEngine(private val context: Context) {
 
             if (live) {
                 LogBus.append("[+] 全链完成：KernelSU 内核模块已 Live（${variant.displayName} 变体）")
+                retryToken.delete()
                 return RunResult(true, rc, round)
             }
             if (p.isAlive) {
@@ -280,6 +292,7 @@ class PrivilegeEngine(private val context: Context) {
             }
             if (markerText.contains("KEEPER_UNAVAILABLE")) {
                 LogBus.append("[-] keeper 进程不可用，已停止自动重试。")
+                retryToken.delete()
                 return RunResult(false, rc, round)
             }
             if (round < scheme.autoRounds) {
@@ -288,6 +301,7 @@ class PrivilegeEngine(private val context: Context) {
             }
         }
         LogBus.append("[!] ${scheme.autoRounds} 轮自动重试均未完成全链；若仍要重试，建议正常重启设备后再点击「开始提权」。")
+        retryToken.delete()
         return RunResult(false, -1, scheme.autoRounds)
     }
 
