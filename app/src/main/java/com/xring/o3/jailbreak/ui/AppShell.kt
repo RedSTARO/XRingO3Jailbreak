@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.xring.o3.jailbreak.ui.screens.HomeScreen
@@ -64,10 +66,19 @@ fun AppShell(app: AppState, actions: AppActions) {
             // 改为悬浮 overlay：内容在下、玻璃胶囊居中浮于其上（KernelSU 管理器
             // MainActivity 的 Box + align(BottomCenter) 居中模式）。
         ) { insets ->
+            // 内容视口延伸到物理屏底：底边 inset 不留黑边，悬浮玻璃底栏浮于内容之上，
+            // 各页面另以 96dp 底部内容预留保证滚到底时卡片停在栏上方。
+            val layoutDirection = LocalLayoutDirection.current
+            val contentInset = PaddingValues(
+                top = insets.calculateTopPadding(),
+                bottom = 0.dp,
+                start = insets.calculateLeftPadding(layoutDirection),
+                end = insets.calculateRightPadding(layoutDirection),
+            )
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(insets)
+                    .padding(contentInset)
                     .consumeWindowInsets(insets),
                 contentAlignment = Alignment.TopCenter,
             ) {
