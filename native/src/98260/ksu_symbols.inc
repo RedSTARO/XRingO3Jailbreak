@@ -804,9 +804,18 @@ static const struct ksu_symbol ksu_symbols_v3[] = {
     {"init_user_ns", UINT64_C(0xffffffc0826e10d8)},
     {"inode_owner_or_capable", UINT64_C(0xffffffc08026e674)},
     {"security_validate_transition", UINT64_C(0xffffffc0802cfad0)},
+    {"anon_inode_getfd", UINT64_C(0xffffffc08023b6c0)},
+    {"fsnotify_destroy_group", UINT64_C(0xffffffc080429f7c)},
+    {"mutex_trylock", UINT64_C(0xffffffc08131af38)},
 };
 
 static const struct ksu_symbol *ksu_symbols = ksu_symbols_v1;
 
-/* 三表同序同长，按 v1 算一遍即可。 */
-#define KSU_SYMBOL_COUNT (sizeof(ksu_symbols_v1) / sizeof(ksu_symbols_v1[0]))
+/*
+ * v3（lhasa abogki587179908）比 v1/v2 多 3 个符号：官方 KernelSU ko
+ * 32767 引用 anon_inode_getfd / fsnotify_destroy_group / mutex_trylock，
+ * 三表长度不再相同，按所选表动态计数（ksu_sym_count 随内核选择同步设置）。
+ * v1/v2（violin 旧 build）暂无这 3 个符号地址；anon_inode_getfd 与
+ * mutex_trylock 可经内核导出表解析，fsnotify_destroy_group 未导出。
+ */
+static size_t ksu_sym_count = sizeof(ksu_symbols_v1) / sizeof(ksu_symbols_v1[0]);
