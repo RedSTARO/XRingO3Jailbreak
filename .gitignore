@@ -1,0 +1,17 @@
+# Gradle
+.gradle/
+build/
+app/build/
+.kotlin/
+local.properties
+
+# IDE
+.idea/
+*.iml
+
+# 参考仓库浅克隆（只作参考，不入库）
+.reference/
+
+# native 构建中间产物（正式产物进 app/src/main/jniLibs 与 assets）
+native/out/
+native/build/
