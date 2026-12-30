@@ -2,10 +2,17 @@ package com.xring.o3.jailbreak.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -25,18 +32,52 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** 提权执行页：全 miuix 组件布局——结果横幅 + 方案卡 + 阶段卡 + 启动按钮 + 日志卡。 */
+/**
+ * 提权执行页：整页可滚动 miuix 列表——方案卡 + 阶段卡 + 启动按钮 +
+ * 按钮下方的结果横幅 + 固定高度日志卡（头部清空/复制按钮带间距）。
+ */
 @Composable
 fun RunScreen(app: AppState, actions: AppActions) {
-    Column(
+    LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp),
     ) {
-        // 结果横幅：miuix 原生卡片（成功绿底 / 失败错误容器）。
-        when (app.runState) {
-            RunState.SUCCESS -> {
+        // 方案摘要：miuix BasicComponent 卡行。
+        item {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                BasicComponent(
+                    title = "${app.scheme.displayName} · ${app.variant.displayName}",
+                    summary = "${app.scheme.primitive}\n风险：${app.scheme.riskNote}",
+                )
+            }
+        }
+        // P1 → P2 → P3 阶段卡（miuix 行 + MIUIx 符号状态图标）。
+        item {
+            StageProgressCard(app.stageStates, modifier = Modifier.fillMaxWidth())
+        }
+        item {
+            Button(
+                onClick = actions.onStart,
+                enabled = !app.busy,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColorsPrimary(),
+            ) {
+                Text(
+                    text = when (app.runState) {
+                        RunState.RUNNING -> "提权中…"
+                        else -> "开始提权"
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+        // 结果横幅置于启动按钮下方：成功绿底卡 / 失败错误容器卡。
+        if (app.runState == RunState.SUCCESS) {
+            item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.defaultColors(
@@ -50,59 +91,41 @@ fun RunScreen(app: AppState, actions: AppActions) {
                     )
                 }
             }
-
-            RunState.FAILED -> {
+        }
+        if (app.runState == RunState.FAILED) {
+            item {
                 WarningCard("提权失败：失败原因见终端日志；可更换方案后重试")
             }
-
-            else -> {}
         }
-        // 方案摘要：miuix BasicComponent 卡行。
-        Card(modifier = Modifier.fillMaxWidth()) {
-            BasicComponent(
-                title = "${app.scheme.displayName} · ${app.variant.displayName}",
-                summary = "${app.scheme.primitive}\n风险：${app.scheme.riskNote}",
-            )
-        }
-        // P1 → P2 → P3 阶段卡（miuix 行 + MIUIx 符号状态图标）。
-        StageProgressCard(app.stageStates, modifier = Modifier.fillMaxWidth())
-        Button(
-            onClick = actions.onStart,
-            enabled = !app.busy,
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColorsPrimary(),
-        ) {
-            Text(
-                text = when (app.runState) {
-                    RunState.RUNNING -> "提权中…"
-                    else -> "开始提权"
-                },
-                modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center,
-            )
-        }
-        // 日志卡：miuix BasicComponent 头部（行数 + 清空/复制）+ Surface 终端容器。
-        Card(modifier = Modifier.fillMaxWidth().weight(1f)) {
-            Column {
-                BasicComponent(
-                    title = "提权日志",
-                    summary = if (app.logLines.isEmpty()) {
-                        "暂无日志，点击「开始提权」后实时输出"
-                    } else {
-                        "${app.logLines.size} 行 · 终端实时输出"
-                    },
-                    endActions = {
-                        TextButton(text = "清空日志", onClick = actions.onClearLog)
-                        TextButton(text = "复制日志", onClick = actions.onCopyLog)
-                    },
-                )
-                TerminalPanel(
-                    app.logLines,
-                    Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
-                )
+        // 日志卡：固定高度终端保证可读可滚动；头部清空/复制按钮带间距。
+        item {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column {
+                    BasicComponent(
+                        title = "提权日志",
+                        summary = if (app.logLines.isEmpty()) {
+                            "暂无日志，点击「开始提权」后实时输出"
+                        } else {
+                            "${app.logLines.size} 行 · 终端实时输出"
+                        },
+                        endActions = {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                TextButton(text = "清空日志", onClick = actions.onClearLog)
+                                Spacer(Modifier.width(8.dp))
+                                TextButton(text = "复制日志", onClick = actions.onCopyLog)
+                            }
+                        },
+                    )
+                    TerminalPanel(
+                        app.logLines,
+                        Modifier
+                            .fillMaxWidth()
+                            .height(280.dp)
+                            .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                    )
+                }
             }
         }
     }
