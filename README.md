@@ -1,0 +1,77 @@
+# XRingO3Jailbreak
+
+面向玄戒（Xring）O1/O3 家族的**原生 Android 临时 root 提权应用**：运行时内核漏洞利用 + 热加载 KernelSU LKM，**重启即失效**，不刷 boot、不常驻补丁。
+
+- 目标设备：Xiaomi Pad 7S Pro 12.5 (violin) / Pad 7 Ultra (jinghu) / 15S Pro (dijun) 等玄戒 O1 家族，以及后续 Xring O3 机型（代号补入 `engine/DeviceCompat.kt` 的 `EXTRA_O3_DEVICES`）。
+- 目标内核：`6.18.21-android17-5-*`（Android 17 / SDK 37）。
+- 执行模型：**纯 app 域**——App 自身 `untrusted_app` 域内用 `ProcessBuilder` 直接启动 native helper，无 Shizuku、无 ADB。
+- UI：[compose-miuix-ui/miuix](https://github.com/compose-miuix-ui/miuix)（`top.yukonga.miuix.kmp:miuix-ui` 0.9.5-rc07），全页面统一 **KernelSU 管理器风格**（主页绿钩等，见 `AGENTS.md`）。
+
+原理分析来源：session `session-28ca9b33-9f32-477a-ba15-a6d81628e911`（lhasa100 临时 root 原理）；
+上游开源实现见 `AGENTS.md` 参考节与 `native/SOURCES.md`。
+
+## 三个 CVE 提权方案
+
+共享同一条 `P1 → P2 → P3` 利用链，差异只在漏洞原语、模块镜像、管理器与符号偏移：
+
+| # | CVE | 漏洞原语 | 备注 |
+|---|-----|----------|------|
+| 1 | **CVE-2026-98260** | POSIX 定时器竞态 UAF（`CLOCK_THREAD_CPUTIME_ID` × N + mprotect 争用 + `CLONE_VM` 兄弟进程） | 最稳定，panic 概率最低；可选加载 KernelSU / SukiSU / KernelSU Next / 7kimisu / SukiSU Nova |
+| 2 | **CVE-2026-99491** | wacom HID 驱动 sibling UAF（touch + pad 双 uhid 设备），受控 8 字节内核写 | 五个 Root 方案共用同一利用链；KASLR 靠 tracefs kprobe，**native 侧要求 uid=2000（shell 域）**，app 域启动时由门禁报告 |
+| 3 | **CVE-2026-143204** | IPv6 TCP "Use-After-Rebirth" 角色切换 UAF（悬垂 `sk_buff`） | `cap_effective` 全开 root；panic 概率高于前两者；纯 app 域完整跑通（UMH + 影子 syscall 表） |
+
+提权链（与 `AGENTS.md` 一致）：
+
+- **P1** 测量内核地址（KASLR slide），固定受控页 `P`；
+- **P2** 受控写把 `selinux_state.enforcing` 从 1 减到 0（切 permissive），派生 root cred；
+- **P3** UMH（`call_usermodehelper_exec_work`）拉起 root helper，`finit_module` 热加载 `kernelsu-*.ko` + `ksufd-*.ko`（影子系统调用表，绕开只读 `.rodata`），随后恢复 SELinux Enforcing。
+
+门禁：`uname -r` 与机型严格校验，不符 ABORT——内核不符 `exit 32`、机型不符 `exit 33`（App 层与 native 层双保险）。
+
+## 工程结构
+
+```
+app/
+├─ src/main/java/com/xring/o3/jailbreak/
+│  ├─ MainActivity.kt            入口：状态持有、管理器安装、日志总线接线
+│  ├─ engine/
+│  │  ├─ CveScheme.kt            三方案元数据 + 资产名解析 + 阶段标记映射
+│  │  ├─ KsuManagerVariant.kt    KernelSU/SukiSU/Next/7kimisu/Nova 分支
+│  │  ├─ DeviceCompat.kt         内核/机型闸门与 exit 32/33
+│  │  ├─ PrivilegeEngine.kt      纯 app 域编排（ProcessBuilder、pump、多轮重试）
+│  │  ├─ StageTracker.kt         P1→P2→P3 状态机
+│  │  ├─ RootProbe.kt            /proc/modules、SELinux 只读探测
+│  │  └─ LogBus.kt               跨 Activity 日志总线
+│  └─ ui/                        KernelSU 风格 miuix 界面（主页绿钩/方案/执行/设置）
+├─ src/main/jniLibs/arm64-v8a/   13 件静态 arm64 helper（lib<name>.so 形式）
+└─ src/main/assets/              模块 .ko / ksufd / ksud / 管理器 APK / profile
+native/
+├─ build.sh                      一键重建全部 helper（NDK clang，静态链接）
+├─ src/                          三方案 exploit 源码（出处见 SOURCES.md）
+├─ assets/                       资产源库（28 件）
+└─ SOURCES.md / README.md        出处、md5 差异表、集成约定
+```
+
+## 构建
+
+```bash
+# App（需要 JDK 21 + Android SDK platform 37.2）
+export JAVA_HOME=<jdk21>
+./gradlew :app:assembleDebug
+
+# native helper（可选；jniLibs 已含预编译产物）
+cd native && ./build.sh
+```
+
+## 已验证
+
+- `assembleDebug` 通过；APK 含 13 件 jniLibs helper 与 28 件资产。
+- 模拟器（emulator-5554，Android 17 / SDK 37 / arm64，内核 6.1.157-android14）：
+  主页内核/机型不符卡片、系统信息卡、管理器状态卡、方案页三卡选择、执行页 P1/P2/P3 与日志终端、
+  门禁拒绝（红色失败 chip + 终端 `[-]` 日志）均正常；「模拟已提权」开关下主页显示 KernelSU 风格绿钩。
+- native helper 设备端试跑（子代理报告）：98260 门禁 `TARGET_PROFILE_GATE_FAIL` exit 2、
+  99491 `PHASE START`→tracefs 探针门禁、143204 `PROFILE_RUNTIME_FAILED` exit 1——均符合非目标内核预期。
+
+## 提交规范
+
+见 `AGENTS.md`：每完成一个或一组自洽功能做一次 conventional commit。
