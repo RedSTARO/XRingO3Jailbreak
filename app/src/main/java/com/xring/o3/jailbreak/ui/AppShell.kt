@@ -60,33 +60,9 @@ fun AppShell(app: AppState, actions: AppActions) {
         val dual = maxWidth >= 720.dp
         val compactBar = dual || maxHeight < 480.dp || LocalDensity.current.fontScale > 1.5f
         top.yukonga.miuix.kmp.basic.Scaffold(
-            bottomBar = {
-                if (!dual && !app.runScreenOpen) {
-                    // KernelSU 管理器 miuix 底栏（BottomBarMiuix 非浮动分支）同款实现。
-                    GlassNavigationBar(
-                        items = listOf(
-                            GlassNavigationItem(
-                                icon = MiuixIcons.Symbol.HomeScreen.toImageVector(),
-                                label = "主页",
-                            ),
-                            GlassNavigationItem(
-                                icon = MiuixIcons.Symbol.Filter.toImageVector(),
-                                label = "方案",
-                            ),
-                            GlassNavigationItem(
-                                icon = MiuixIcons.Symbol.Settings.toImageVector(),
-                                label = "设置",
-                            ),
-                        ),
-                        selectedIndex = app.navTab,
-                        onSelect = { actions.onNav(it) },
-                        backdrop = null,
-                        modifier = Modifier
-                            .padding(horizontal = 24.dp)
-                            .widthIn(max = 400.dp),
-                    )
-                }
-            },
+            // 底栏不走 Scaffold bottomBar（Scaffold 把它放在 x=0 且占位裁切内容），
+            // 改为悬浮 overlay：内容在下、玻璃胶囊居中浮于其上（KernelSU 管理器
+            // MainActivity 的 Box + align(BottomCenter) 居中模式）。
         ) { insets ->
             Box(
                 modifier = Modifier
@@ -170,6 +146,36 @@ fun AppShell(app: AppState, actions: AppActions) {
                             },
                         )
                     }
+                }
+            }
+            // 悬浮玻璃底栏（KernelSU 管理器 miuix 底栏同款实现）。
+            if (!dual && !app.runScreenOpen) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.BottomCenter),
+                    contentAlignment = Alignment.BottomCenter,
+                ) {
+                    GlassNavigationBar(
+                        items = listOf(
+                            GlassNavigationItem(
+                                icon = MiuixIcons.Symbol.HomeScreen.toImageVector(),
+                                label = "主页",
+                            ),
+                            GlassNavigationItem(
+                                icon = MiuixIcons.Symbol.Filter.toImageVector(),
+                                label = "方案",
+                            ),
+                            GlassNavigationItem(
+                                icon = MiuixIcons.Symbol.Settings.toImageVector(),
+                                label = "设置",
+                            ),
+                        ),
+                        selectedIndex = app.navTab,
+                        onSelect = { actions.onNav(it) },
+                        backdrop = null,
+                        modifier = Modifier.widthIn(max = 400.dp),
+                    )
                 }
             }
         }

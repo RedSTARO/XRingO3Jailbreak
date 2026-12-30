@@ -84,9 +84,14 @@ cd native && ./build.sh
 - **控件全 MIUIx 原生化**（用户反馈修订）：删除自定义绘制控件——顶栏状态 chip、
   存储绿卡与存储概览开关；状态卡逐行移植 KernelSU 管理器 miuix `StatusCard`
   （已 root 绿底卡 + 右下遮挡圆环绿钩 + 左下 LKM 模式字；未安装 / 不符卡同构）；
-  底栏改 KernelSU miuix `GlassNavigationBar`（带标签胶囊）；返回按钮改 miuix
+  底栏改 KernelSU miuix `GlassNavigationBar`（带标签胶囊、悬浮居中：Scaffold
+  bottomBar 会把底栏放在 x=0 且占位裁切内容，改 overlay + BottomCenter 居中，
+  页面底部预留栏高使内容可滚到栏下）；返回按钮改 miuix
   `Symbol.Back` navigationIcon；方案/分支选择改 miuix `RadioButton`；阶段图标改
   MIUIx 符号；执行页结果横幅改 miuix 卡片（成功绿底 / 失败错误容器）。
+  主页「开始提权」按钮删除（入口为状态卡与方案页提权按钮）；提权页全 miuix
+  布局重设计：BasicComponent 摘要/阶段行、日志卡头部（行数 + 清空/复制）+
+  Surface 深色终端容器。
   lhasa 真机截图核对：主页未提权卡、模拟已提权遮挡绿钩、方案页单选、执行页
   返回箭头与失败横幅、设置页（无存储开关）均通过。
 - **启动图标**：深色底 + 绿环绿钩（替换整包复制自上游参考工程的动漫图标），

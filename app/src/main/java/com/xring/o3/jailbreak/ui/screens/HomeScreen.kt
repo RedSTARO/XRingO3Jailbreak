@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.xring.o3.jailbreak.engine.SUPPORTED_DEVICES
 import com.xring.o3.jailbreak.engine.TARGET_KERNEL_HINT
@@ -21,11 +20,9 @@ import com.xring.o3.jailbreak.ui.components.RootStatusCard
 import com.xring.o3.jailbreak.ui.components.WarningCard
 import com.xring.o3.jailbreak.ui.gallery.DeviceInfoSection
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Info
@@ -39,7 +36,8 @@ fun HomeScreen(app: AppState, actions: AppActions) {
             .fillMaxSize()
             .padding(horizontal = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
-        contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp),
+        // 底部预留悬浮玻璃底栏高度，内容可滚到栏下不被裁切。
+        contentPadding = PaddingValues(top = 12.dp, bottom = 96.dp),
     ) {
         item {
             RootStatusCard(
@@ -89,19 +87,6 @@ fun HomeScreen(app: AppState, actions: AppActions) {
                             )
                         }
                     },
-                )
-            }
-        }
-        item {
-            Button(
-                onClick = actions.onOpenRun,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColorsPrimary(),
-            ) {
-                Text(
-                    text = "开始提权 · ${app.scheme.cveId}",
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center,
                 )
             }
         }

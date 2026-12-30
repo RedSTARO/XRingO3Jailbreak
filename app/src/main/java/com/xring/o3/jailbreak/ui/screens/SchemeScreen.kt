@@ -31,7 +31,8 @@ fun SchemeScreen(app: AppState, actions: AppActions) {
             .fillMaxSize()
             .padding(horizontal = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
-        contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp),
+        // 底部预留悬浮玻璃底栏高度，内容可滚到栏下不被裁切。
+        contentPadding = PaddingValues(top = 12.dp, bottom = 96.dp),
     ) {
         item {
             Text(
