@@ -3546,6 +3546,12 @@ int main(int argc, char **argv)
 	char perr[256];
 	int i;
 
+	/*
+	 * stderr 重定向到文件时默认块缓冲：panic 丢页缓存会吞掉崩溃前
+	 * 的最后几行日志。改无缓冲，配合外部 sync 循环保住崩溃点。
+	 */
+	setvbuf(stderr, NULL, _IONBF, 0);
+
 	g_main_argc = argc;
 	g_main_argv = argv;
 	(void)setsid();
