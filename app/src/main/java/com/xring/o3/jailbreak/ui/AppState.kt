@@ -48,6 +48,17 @@ class AppState {
     /** Shizuku 可用状态：98260 / 99491 / 64560 需 shell 域，未授权时 UI 弹授权。 */
     var shizukuState by mutableStateOf(ShizukuState.NOT_RUNNING)
 
+    /** 提权起始时刻（elapsedRealtime）与已用秒数；RUNNING 期间由 AppShell ticker 每秒刷新。 */
+    var runStartedAt by mutableStateOf(0L)
+    var runElapsedSec by mutableStateOf(0)
+
+    /** 已用时间 M:SS，标题与开始按钮共用。 */
+    val elapsedText: String
+        get() {
+            val s = runElapsedSec
+            return "${s / 60}:${(s % 60).toString().padStart(2, '0')}"
+        }
+
     /** UI 预览开关：强制主页显示绿钩，不影响真实提权链。 */
     var simulateRooted by mutableStateOf(false)
 

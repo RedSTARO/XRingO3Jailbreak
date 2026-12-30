@@ -85,7 +85,7 @@ fun RunScreen(app: AppState, actions: AppActions) {
             ) {
                 Text(
                     text = when (app.runState) {
-                        RunState.RUNNING -> "提权中…"
+                        RunState.RUNNING -> "提权中… 已用 ${app.elapsedText}"
                         else -> "开始提权"
                     },
                     modifier = Modifier.fillMaxWidth(),

@@ -174,6 +174,8 @@ class MainActivity : ComponentActivity() {
         }
         app.busy = true
         app.runState = RunState.RUNNING
+        app.runStartedAt = android.os.SystemClock.elapsedRealtime()
+        app.runElapsedSec = 0
         app.stageStates = emptyMap()
         LogBus.clear()
         engine.run(

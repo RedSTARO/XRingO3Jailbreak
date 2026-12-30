@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -53,6 +55,14 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 fun AppShell(app: AppState, actions: AppActions) {
     BackHandler(enabled = app.runScreenOpen) { actions.onCloseRun() }
+    // 提权进行中每秒刷新已用秒数：标题与开始按钮展示「已用 M:SS」，便于观察长耗时方案。
+    LaunchedEffect(app.runState) {
+        while (app.runState == RunState.RUNNING) {
+            app.runElapsedSec =
+                ((android.os.SystemClock.elapsedRealtime() - app.runStartedAt) / 1000).toInt()
+            delay(1000)
+        }
+    }
     val pageBg = xringPageBackground()
     // MiuixScrollBehavior 是 @Composable，直接在组合体内创建（内部自记忆），
     // 不能放进 remember 的普通 lambda。
@@ -92,7 +102,9 @@ fun AppShell(app: AppState, actions: AppActions) {
                             Modifier.weight(1f),
                             topBar = {
                                 PaneTopBar(
-                                    title = "提权",
+                                    title = if (app.runState == RunState.RUNNING)
+                                        "提权 · 已用 ${app.elapsedText}"
+                                    else "提权",
                                     subtitle = app.scheme.cveId,
                                     compactBar = compactBar,
                                     back = actions.onCloseRun,
