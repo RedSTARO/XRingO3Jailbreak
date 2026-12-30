@@ -25,6 +25,14 @@
 | 2 | **CVE-2026-99491** | `wacom` HID 驱动 sibling use-after-free | 受控 8 字节内核写 → root + 宽容 SELinux；五个 Root 方案共用同一利用链。 |
 | 3 | **CVE-2026-143204** | IPv6 TCP "Use-After-Rebirth" 角色切换 UAF | 悬垂 `sk_buff` → `cap_effective` 全开 root；panic 概率高于前两者。 |
 
+## TODO
+
+- [ ] **新增 CVE-2026-64560 方案**（2026-12-30 定，只面向玄戒 O3 / lhasa）：
+  - 复用 98260 骨架：触发层参照 `native/src/98260/` 的定时器竞态脚手架，`P1→P2→P3` 链与管理器资产尽量共用。
+  - 64560 与 98260 同引入 commit 谱系、不同竞态与不同修复（上游分别修于 6.18.41 与 6.18.54，6.18.21 均未修），可作为独立方案并存。
+  - **先修 AbelDuan/O3 公开的 stage-2 崩溃**：cred 零写（UID 0）阶段崩在 `list_add` double-add（pstore 已公开 panic 原文；stage-1 permissive 在 lhasa 已稳定复现）。
+  - 集成形态：`CveScheme` 增第四项 + `xr64560-*` PerVariant helper + `native/build.sh` 增构建函数；符号偏移按 lhasa build 单独计算。
+
 ## 提交规范（Conventional Commits）—— 强制要求
 
 > **当完成一个或一组自洽的功能时，做一次 conventional commit。**
