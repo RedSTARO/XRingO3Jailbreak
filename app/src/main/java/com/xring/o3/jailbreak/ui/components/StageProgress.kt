@@ -5,16 +5,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Error
-import androidx.compose.material.icons.rounded.Pending
-import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -25,6 +19,13 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.CheckmarkWithCircleBottom
+import top.yukonga.miuix.kmp.icon.symbol.Error1
+import top.yukonga.miuix.kmp.icon.symbol.MoreCircle
+import top.yukonga.miuix.kmp.icon.symbol.Timer
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 
 /** P1 → P2 → P3 阶段进度卡。 */
 @Composable
@@ -40,23 +41,23 @@ fun StageProgressCard(states: Map<StagePhase, StageState>, modifier: Modifier = 
 
 @Composable
 private fun StageRow(phase: StagePhase, state: StageState) {
-    val icon: ImageVector
+    val icon: VariableSymbol
     val tint: Color
     when (state) {
         StageState.DONE -> {
-            icon = Icons.Rounded.CheckCircle
+            icon = MiuixIcons.Symbol.CheckmarkWithCircleBottom
             tint = XringGreenCheck
         }
         StageState.FAILED -> {
-            icon = Icons.Rounded.Error
+            icon = MiuixIcons.Symbol.Error1
             tint = Color(0xFFF87171)
         }
         StageState.ACTIVE -> {
-            icon = Icons.Rounded.Pending
+            icon = MiuixIcons.Symbol.Timer
             tint = Color(0xFFF5A623)
         }
         StageState.PENDING -> {
-            icon = Icons.Rounded.RadioButtonUnchecked
+            icon = MiuixIcons.Symbol.MoreCircle
             tint = Color(0xFF9CA3AF)
         }
     }
@@ -67,7 +68,7 @@ private fun StageRow(phase: StagePhase, state: StageState) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = icon,
+            painter = rememberSymbolPainter(icon),
             contentDescription = null,
             modifier = Modifier
                 .padding(end = 12.dp)

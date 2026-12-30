@@ -69,7 +69,6 @@ class MainActivity : ComponentActivity() {
         onSelectThemeMode = { mode -> main.post { app.themeMode = mode } },
         onSelectCompactRows = { on -> main.post { app.compactRows = on } },
         onSelectShowIcons = { on -> main.post { app.showIcons = on } },
-        onSelectShowStorage = { on -> main.post { app.showStorage = on } },
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {

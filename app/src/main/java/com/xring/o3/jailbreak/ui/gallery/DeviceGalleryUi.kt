@@ -1,33 +1,23 @@
 package com.xring.o3.jailbreak.ui.gallery
 
 import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.xring.o3.jailbreak.ui.theme.XringGreenCheck
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
-import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
 import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Android
-import top.yukonga.miuix.kmp.icon.symbol.CheckmarkWithCircleBottom
 import top.yukonga.miuix.kmp.icon.symbol.PadMyDevice
 import top.yukonga.miuix.kmp.icon.symbol.Processor
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
@@ -35,11 +25,10 @@ import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * 展示层组件库——移植自 session-81ae0746 的 MIUIx DeviceGallery 模板
- * （纯 miuix 组件、无手绘控件）：外观切换、概览开关、关于、存储概览卡、
+ * （纯 miuix 组件、无手绘控件）：外观切换、概览开关、关于、
  * 设备信息行与分组标题。主应用各页面复用这些组件。
  */
 
@@ -71,25 +60,17 @@ fun AppearanceCard(
     }
 }
 
-/** 概览开关卡：列表图标 + 存储概览（模板 overview 组，仅影响显示）。 */
+/** 概览开关卡：列表图标开关（模板 overview 组，仅影响显示）。 */
 @Composable
 fun OverviewToggleCard(
     showIcons: Boolean,
     onShowIcons: (Boolean) -> Unit,
-    showStorage: Boolean,
-    onShowStorage: (Boolean) -> Unit,
 ) {
     Card {
         SwitchPreference(
             title = "列表图标",
             checked = showIcons,
             onCheckedChange = onShowIcons,
-        )
-        SwitchPreference(
-            title = "存储概览",
-            summary = "在顶部显示空间用量",
-            checked = showStorage,
-            onCheckedChange = onShowStorage,
         )
     }
 }
@@ -130,7 +111,7 @@ fun GalleryHelpDialog(show: Boolean, onDismiss: () -> Unit) {
         show = show,
         onDismissRequest = onDismiss,
         title = "说明",
-        summary = "设备信息与存储为真机数据；外观与概览开关仅影响显示，不影响提权链。",
+        summary = "设备信息为真机数据；外观与概览开关仅影响显示，不影响提权链。",
     ) {
         TextButton(
             text = "知道了",
@@ -139,45 +120,6 @@ fun GalleryHelpDialog(show: Boolean, onDismiss: () -> Unit) {
             minHeight = 48.dp,
             colors = ButtonDefaults.textButtonColorsPrimary(),
         )
-    }
-}
-
-/** 存储概览卡：绿底 + 圆环检查图标 + 线性进度（模板存储卡，改接真机数据）。 */
-@Composable
-fun StorageCard(usedBytes: Long, totalBytes: Long) {
-    val dark = isSystemInDarkTheme()
-    val green = if (dark) XringGreenCheck else Color(0xFF138341)
-    val background = if (dark) Color(0xFF1A3825) else Color(0xFFDFFAE4)
-    val small = LocalDensity.current.fontScale > 1.4f
-    val gb = 1000.0 * 1000.0 * 1000.0
-    val usedGb = usedBytes / gb
-    val totalGb = totalBytes / gb
-    val fraction = (usedBytes.toFloat() / totalBytes.toFloat().coerceAtLeast(1f)).coerceIn(0f, 1f)
-    Card(colors = CardDefaults.defaultColors(color = background)) {
-        BasicComponent(
-            endActions = if (small) null else {
-                {
-                    Icon(
-                        rememberSymbolPainter(MiuixIcons.Symbol.CheckmarkWithCircleBottom),
-                        null,
-                        Modifier.size(58.dp),
-                        tint = green,
-                    )
-                }
-            },
-            bottomAction = {
-                LinearProgressIndicator(
-                    progress = { fraction },
-                    colors = ProgressIndicatorDefaults.progressIndicatorColors(
-                        foregroundColor = green,
-                        backgroundColor = green.copy(alpha = 0.18f),
-                    ),
-                )
-            },
-        ) {
-            Text("存储空间充足", style = MiuixTheme.textStyles.title3, fontWeight = FontWeight.SemiBold)
-            Text("已用 %.0f GB / %.0f GB".format(usedGb, totalGb), style = MiuixTheme.textStyles.body2)
-        }
     }
 }
 

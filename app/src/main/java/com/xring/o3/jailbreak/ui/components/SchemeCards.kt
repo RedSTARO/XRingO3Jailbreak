@@ -6,10 +6,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -18,17 +14,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xring.o3.jailbreak.engine.CveScheme
 import com.xring.o3.jailbreak.engine.KsuManagerVariant
-import com.xring.o3.jailbreak.ui.theme.XringGreenCheck
 import com.xring.o3.jailbreak.ui.theme.xringStatusColors
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
-import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.RadioButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
-/** CVE 方案选择卡：选中时绿底 + 绿钩，与主页状态卡同一视觉语言。 */
+/** CVE 方案选择卡：选中时绿底，选择控件用 MIUIx 原生 RadioButton。 */
 @Composable
 fun CveSchemeCard(scheme: CveScheme, selected: Boolean, onSelect: () -> Unit) {
     val statusColors = xringStatusColors()
@@ -50,13 +45,10 @@ fun CveSchemeCard(scheme: CveScheme, selected: Boolean, onSelect: () -> Unit) {
             modifier = Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-                contentDescription = null,
-                modifier = Modifier
-                    .padding(end = 12.dp)
-                    .size(26.dp),
-                tint = if (selected) XringGreenCheck else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            RadioButton(
+                selected = selected,
+                onClick = null,
+                modifier = Modifier.padding(end = 12.dp),
             )
             Column {
                 Text(
@@ -81,7 +73,7 @@ fun CveSchemeCard(scheme: CveScheme, selected: Boolean, onSelect: () -> Unit) {
     }
 }
 
-/** KernelSU 管理器分支选择列表（按方案可用性过滤）。 */
+/** KernelSU 管理器分支选择列表（按方案可用性过滤，选择控件用 MIUIx 原生 RadioButton）。 */
 @Composable
 fun VariantListCard(
     scheme: CveScheme,
@@ -96,21 +88,10 @@ fun VariantListCard(
                     title = variant.displayName,
                     summary = variant.note,
                     startAction = {
-                        Icon(
-                            imageVector = if (variant == selected) {
-                                Icons.Rounded.CheckCircle
-                            } else {
-                                Icons.Rounded.RadioButtonUnchecked
-                            },
-                            contentDescription = null,
-                            modifier = Modifier
-                                .padding(end = 6.dp)
-                                .size(20.dp),
-                            tint = if (variant == selected) {
-                                XringGreenCheck
-                            } else {
-                                MiuixTheme.colorScheme.onSurfaceVariantSummary
-                            },
+                        RadioButton(
+                            selected = variant == selected,
+                            onClick = null,
+                            modifier = Modifier.padding(end = 6.dp),
                         )
                     },
                     onClick = { onSelect(variant) },

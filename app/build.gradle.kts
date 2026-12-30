@@ -58,6 +58,8 @@ dependencies {
     implementation(libs.miuix.ui)
     implementation(libs.miuix.preference)
     implementation(libs.miuix.icons.symbol)
+    // 底栏 GlassNavigationBar（KernelSU 管理器 miuix 底栏同款）
+    implementation(libs.miuix.glass)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
 }

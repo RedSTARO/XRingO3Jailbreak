@@ -45,7 +45,6 @@ class AppState {
     /** 展示开关（DeviceGallery 模板的概览开关，仅影响显示）。 */
     var compactRows by mutableStateOf(false)
     var showIcons by mutableStateOf(true)
-    var showStorage by mutableStateOf(true)
 
     val colorSchemeMode: ColorSchemeMode get() = when (themeMode) {
         1 -> ColorSchemeMode.Light
@@ -72,5 +71,4 @@ class AppActions(
     val onSelectThemeMode: (Int) -> Unit,
     val onSelectCompactRows: (Boolean) -> Unit,
     val onSelectShowIcons: (Boolean) -> Unit,
-    val onSelectShowStorage: (Boolean) -> Unit,
 )

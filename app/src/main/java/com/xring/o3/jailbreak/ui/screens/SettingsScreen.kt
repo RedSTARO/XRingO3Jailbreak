@@ -54,8 +54,6 @@ fun SettingsScreen(app: AppState, actions: AppActions) {
             OverviewToggleCard(
                 showIcons = app.showIcons,
                 onShowIcons = actions.onSelectShowIcons,
-                showStorage = app.showStorage,
-                onShowStorage = actions.onSelectShowStorage,
             )
         }
         item {
