@@ -11,13 +11,19 @@ package com.xring.o3.jailbreak.engine
  * [EXTRA_O3_DEVICES]；符号表与 O1 家族共用（见 native/src 下各方案的 ksu_symbols.inc）。
  */
 val TARGET_KERNEL_HINT = "6.18.21-android17-5-*"
-val TARGET_KERNEL_SUFFIXES = listOf("-abogki538445360-4k", "-abogki553682993-4k")
+val TARGET_KERNEL_SUFFIXES = listOf(
+    "-abogki538445360-4k",
+    "-abogki553682993-4k",
+    // Xring O3 / lhasa 真机 build（OS4.0.100.3）：App 闸门放行，
+    // native 符号表尚未覆盖该 build，由原生门禁报告精确诊断。
+    "-abogki587179908-4k",
+)
 
 /** 与 violin 共用同一份内核源码树的玄戒 O1 家族机型。 */
 val SUPPORTED_DEVICES = setOf("violin", "jinghu", "dijun")
 
-/** 玄戒 O3 机型代号（真机可用后补充；符号表与 O1 家族同源）。 */
-val EXTRA_O3_DEVICES = setOf<String>()
+/** 玄戒 O3 机型代号：lhasa（2608BPX34C，6.18.21-android17-5-g…-abogki587179908-4k）。 */
+val EXTRA_O3_DEVICES = setOf("lhasa")
 
 /** 原生 helper 退出码约定：内核不符 32、机型不符 33（与 AGENTS.md 一致）。 */
 const val EXIT_KERNEL_MISMATCH = 32
