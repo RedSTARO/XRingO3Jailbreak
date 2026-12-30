@@ -148,4 +148,12 @@ enum class CveScheme(
 
     /** 143204 链的 profile 运行时校验需要 uar_profile.json。 */
     val needsProfileJson: Boolean get() = this == CVE_143204
+
+    /**
+     * 是否必须借 Shizuku 的 shell 域执行。
+     * 98260 / 99491 / 64560 的 KASLR slide 靠 tracefs kprobe、收尸编排靠
+     * /proc/slabinfo，二者在 App 域（untrusted_app）被 SELinux 拒绝（lhasa 实测），
+     * 只能走 shell 域。143204 的 slabinfo 有降级路径（SHELL_SLAB_GATE），App 域可跑。
+     */
+    val needsShellDomain: Boolean get() = this != CVE_143204
 }

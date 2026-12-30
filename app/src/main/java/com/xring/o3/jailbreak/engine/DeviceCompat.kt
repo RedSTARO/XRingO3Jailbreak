@@ -31,6 +31,9 @@ const val EXIT_DEVICE_MISMATCH = 33
 const val EXIT_DEPLOY_FAILED = 11
 const val EXIT_CGROUP_LIMITED = 21
 
+/** 方案需 shell 域但 Shizuku 未授权（98260 / 99491 / 64560）。 */
+const val EXIT_NEED_SHIZUKU = 12
+
 enum class DeviceCompat {
     /** 机型与内核串都在白名单内。 */
     SUPPORTED,

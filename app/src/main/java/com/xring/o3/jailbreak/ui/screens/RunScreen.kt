@@ -19,6 +19,9 @@ import androidx.compose.ui.unit.dp
 import com.xring.o3.jailbreak.ui.AppActions
 import com.xring.o3.jailbreak.ui.AppState
 import com.xring.o3.jailbreak.ui.RunState
+import com.xring.o3.jailbreak.ui.ShizukuState
+import com.xring.o3.jailbreak.ui.hint
+import com.xring.o3.jailbreak.ui.label
 import com.xring.o3.jailbreak.ui.components.StageProgressCard
 import com.xring.o3.jailbreak.ui.components.TerminalPanel
 import com.xring.o3.jailbreak.ui.components.WarningCard
@@ -57,6 +60,21 @@ fun RunScreen(app: AppState, actions: AppActions) {
         // P1 → P2 → P3 阶段卡（miuix 行 + MIUIx 符号状态图标）。
         item {
             StageProgressCard(app.stageStates, modifier = Modifier.fillMaxWidth())
+        }
+        // Shizuku 授权：98260 / 99491 / 64560 需 shell 域（tracefs kprobe + slabinfo
+        // 在 App 域被 SELinux 拒绝），未授权时给出状态与授权按钮。
+        if (app.scheme.needsShellDomain && app.shizukuState != ShizukuState.GRANTED) {
+            item {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    BasicComponent(
+                        title = app.shizukuState.label(),
+                        summary = app.shizukuState.hint(),
+                        endActions = {
+                            TextButton(text = "请求授权", onClick = actions.onRequestShizuku)
+                        },
+                    )
+                }
+            }
         }
         item {
             Button(

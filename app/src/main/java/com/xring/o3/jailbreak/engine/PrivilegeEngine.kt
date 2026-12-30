@@ -13,9 +13,12 @@ import kotlin.concurrent.thread
 private const val ROUND_WATCH_TIMEOUT_MS = 15 * 60 * 1000L
 
 /**
- * 纯 app 域提权编排器：不使用 Shizuku、不投递 /data/local/tmp、不借 shell 域。
- * 子进程直接以 App 自身 uid / SELinux untrusted_app 域运行（模型来自参考实现
- * XRING-CVE-2026-143204 的 MainActivity，三个 CVE 方案在此统一）。
+ * 提权编排器。按方案分域执行：
+ *  - 143204：纯 App 域（ProcessBuilder；slabinfo 有降级路径 SHELL_SLAB_GATE，无需 Shizuku）。
+ *  - 98260 / 99491 / 64560：tracefs kprobe 与 /proc/slabinfo 在 App 域（untrusted_app）
+ *    被 SELinux 拒绝（lhasa 实测 Permission denied），借 Shizuku 的 shell 域（uid 2000）
+ *    执行，模式来自参考实现 XRING-CVE-2026-99491 的 MainActivity（shizukuSh / pushFile）。
+ * 三个 CVE 方案共享 P1→P2→P3 利用链（见 CveScheme）。
  */
 class PrivilegeEngine(private val context: Context) {
 
@@ -71,58 +74,88 @@ class PrivilegeEngine(private val context: Context) {
             return RunResult(false, EXIT_DEPLOY_FAILED, 0)
         }
 
-        // 资产原子落盘到 filesDir（App 域可写；UMH root helper 可读任意路径）。
         val filesDir = context.filesDir
-        val ksuKo = File(filesDir, "ksu_variant.ko")
-        writeAssetAtomic(scheme.moduleAsset(variant), ksuKo)
-        val ksufdKo = File(filesDir, "ksufd_variant.ko")
-        writeAssetAtomic(scheme.ksufdAsset(variant), ksufdKo)
-        scheme.ksudAsset(variant)?.let { name ->
-            writeAssetAtomic(name, File(filesDir, "ksud_staging"))
-        }
-        LogBus.append("[*] 模块就绪：${scheme.moduleAsset(variant)} (${ksuKo.length()}B) + ${scheme.ksufdAsset(variant)} (${ksufdKo.length()}B)")
 
         return when (scheme) {
-            CveScheme.CVE_143204 -> run143204(scheme, variant, libs, ksuKo, ksufdKo, filesDir, onStageChange)
-            else -> runSingle(scheme, libs.first(), filesDir, onStageChange)
+            CveScheme.CVE_143204 -> {
+                // 143204：App 域可跑（slabinfo 有降级路径 SHELL_SLAB_GATE）。
+                // 资产原子落盘到 filesDir（App 域可写；UMH root helper 可读任意路径）。
+                val ksuKo = File(filesDir, "ksu_variant.ko")
+                writeAssetAtomic(scheme.moduleAsset(variant), ksuKo)
+                val ksufdKo = File(filesDir, "ksufd_variant.ko")
+                writeAssetAtomic(scheme.ksufdAsset(variant), ksufdKo)
+                scheme.ksudAsset(variant)?.let { name ->
+                    writeAssetAtomic(name, File(filesDir, "ksud_staging"))
+                }
+                LogBus.append("[*] 模块就绪：${scheme.moduleAsset(variant)} (${ksuKo.length()}B) + ${scheme.ksufdAsset(variant)} (${ksufdKo.length()}B)")
+                run143204(scheme, variant, libs, ksuKo, ksufdKo, filesDir, onStageChange)
+            }
+            else -> {
+                // 98260 / 99491 / 64560：tracefs kprobe 与 /proc/slabinfo 在 App 域
+                // （untrusted_app）被 SELinux 拒绝（lhasa 实测 Permission denied），
+                // 必须借 Shizuku 的 shell 域（uid 2000）执行。
+                if (!ShizukuShell.granted()) {
+                    LogBus.append("[-] ${scheme.cveId} 需 shell 域：tracefs kprobe 与 /proc/slabinfo 在 App 域被拒")
+                    LogBus.append("[-] 请授予 Shizuku 权限后重试")
+                    return RunResult(false, EXIT_NEED_SHIZUKU, 0)
+                }
+                runSingleShizuku(scheme, variant, libs.first(), onStageChange)
+            }
         }
     }
 
-    /** 98260 / 99491：单进程一把跑，内部重试由 exploit 自己完成。 */
-    private fun runSingle(
+    /**
+     * 98260 / 99491 / 64560：经 Shizuku 在 shell 域执行。exploit 编译期默认就读
+     * /data/local/tmp 下的模块与 ksufd 路径，所以把二进制、模块、ksufd 推到
+     * /data/local/tmp 同名位置后直接跑，无需 env 覆盖。内部重试由 exploit 自己完成。
+     */
+    private fun runSingleShizuku(
         scheme: CveScheme,
+        variant: KsuManagerVariant,
         exploitBin: String,
-        filesDir: File,
         onStageChange: (Map<StagePhase, StageState>) -> Unit,
     ): RunResult {
+        val exploitName = "xr${scheme.id}"
+        val moduleAsset = scheme.moduleAsset(variant)
+        val ksufdAsset = scheme.ksufdAsset(variant)
+
+        LogBus.append("[*] === Shizuku shell 域部署（/data/local/tmp） ===")
+        if (!ShizukuShell.pushFile("/data/local/tmp/$exploitName", File(exploitBin).readBytes())) {
+            LogBus.append("[-] 推送 exploit 失败：/data/local/tmp/$exploitName")
+            return RunResult(false, EXIT_DEPLOY_FAILED, 1)
+        }
+        if (!ShizukuShell.pushFile("/data/local/tmp/$moduleAsset", readAsset(moduleAsset))) {
+            LogBus.append("[-] 推送模块失败：$moduleAsset")
+            return RunResult(false, EXIT_DEPLOY_FAILED, 1)
+        }
+        if (!ShizukuShell.pushFile("/data/local/tmp/ksufd.ko", readAsset(ksufdAsset))) {
+            LogBus.append("[-] 推送 ksufd 失败：$ksufdAsset → /data/local/tmp/ksufd.ko")
+            return RunResult(false, EXIT_DEPLOY_FAILED, 1)
+        }
+        // 非 KernelSU 分支还需 ksud；推到 exploit 默认的 staging 路径。
+        scheme.ksudAsset(variant)?.let { name ->
+            ShizukuShell.pushFile("/data/local/tmp/ksud-staging", readAsset(name))
+        }
+        LogBus.append("[*] 部署完成：$exploitName + $moduleAsset + ksufd.ko")
+
         val tracker = StageTracker(scheme)
         tracker.start()
-        val pb = ProcessBuilder(listOf(exploitBin, "--run"))
-            .directory(filesDir)
-            .redirectErrorStream(true)
-        pb.environment().clear()
-        pb.environment().putAll(baseEnv(filesDir))
-        // XRING_APP_MODE：无 tty 环境下 root 子进程确认身份即退出，避免主进程永久阻塞。
-        pb.environment()["XRING_APP_MODE"] = "1"
-        // App 域 staging：exploit 默认读 /data/local/tmp，这里用环境变量把它指向 filesDir
-        // 里引擎原子落盘的模块（App 域写不了 /data/local/tmp，故走 env 覆盖）。
-        pb.environment()["XRING_KSU_KO"] = File(filesDir, "ksu_variant.ko").absolutePath
-        pb.environment()["XRING_KSUFD_KO"] = File(filesDir, "ksufd_variant.ko").absolutePath
-        val ksudStaging = File(filesDir, "ksud_staging")
-        if (ksudStaging.exists())
-            pb.environment()["XRING_KSUD_STAGING"] = ksudStaging.absolutePath
-
-        val p = runCatching { pb.start() }.getOrElse { e ->
-            LogBus.append("[-] 启动 exploit 失败：${e.message}")
-            return RunResult(false, -1, 1)
+        LogBus.append("[*] === exploit --run 启动（shell 域 uid=2000） ===")
+        val rc = ShizukuShell.sh(
+            "cd /data/local/tmp && chmod 755 $exploitName && ./$exploitName --run",
+        ) { line ->
+            LogBus.append(line)
+            tracker.observe(line)
+            onStageChange(tracker.snapshot())
         }
-        LogBus.append("[*] === exploit --run 启动 pid=${pidOf(p)} ===")
-        val rc = pumpAndWatch(p, tracker, onStageChange = onStageChange)
         tracker.onExit(rc)
         val success = tracker.successLine != null
         LogBus.append("[*] 退出 rc=$rc 成功标记=${tracker.successLine ?: "无"}")
         return RunResult(success, rc, 1)
     }
+
+    private fun readAsset(name: String): ByteArray =
+        context.assets.open(name).use { it.readBytes() }
 
     /**
      * 143204：自动多轮重试（参考实现 6 轮），每轮换端口段与 CPU 组合避免
@@ -306,10 +339,6 @@ class PrivilegeEngine(private val context: Context) {
 
     private fun supportedDeviceLabel(): String =
         (SUPPORTED_DEVICES + EXTRA_O3_DEVICES).joinToString("/")
-
-    private fun pidOf(p: Process): Int = runCatching {
-        p.pid().toInt()
-    }.getOrDefault(-1)
 
     private fun writeAssetAtomic(assetName: String, dst: File) {
         val tmp = File(dst.parentFile, dst.name + ".tmp")

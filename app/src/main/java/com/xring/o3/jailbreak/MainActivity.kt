@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -18,6 +19,7 @@ import androidx.core.content.FileProvider
 import com.xring.o3.jailbreak.engine.LogBus
 import com.xring.o3.jailbreak.engine.PrivilegeEngine
 import com.xring.o3.jailbreak.engine.RootProbe
+import com.xring.o3.jailbreak.engine.ShizukuShell
 import com.xring.o3.jailbreak.engine.checkDeviceCompat
 import com.xring.o3.jailbreak.engine.blocked
 import com.xring.o3.jailbreak.ui.AppActions
@@ -25,8 +27,10 @@ import com.xring.o3.jailbreak.ui.AppShell
 import com.xring.o3.jailbreak.ui.AppState
 import com.xring.o3.jailbreak.ui.KsuManagerState
 import com.xring.o3.jailbreak.ui.RunState
+import com.xring.o3.jailbreak.ui.ShizukuState
 import com.xring.o3.jailbreak.ui.theme.XringTheme
 import java.io.File
+import rikka.shizuku.Shizuku
 
 /**
  * 玄戒 O3 临时 root 提权应用入口。
@@ -43,6 +47,14 @@ class MainActivity : ComponentActivity() {
     private val uiLogListener: () -> Unit = {
         main.post { app.logLines = LogBus.currentForUi() }
     }
+
+    // Shizuku binder / 授权状态监听：binder 活着且已授权才能走 shell 域。
+    private val binderReceived = Shizuku.OnBinderReceivedListener { refreshShizuku() }
+    private val binderDead = Shizuku.OnBinderDeadListener {
+        main.post { app.shizukuState = ShizukuState.NOT_RUNNING }
+    }
+    private val permissionResult =
+        Shizuku.OnRequestPermissionResultListener { _, _ -> refreshShizuku() }
 
     private val actions = AppActions(
         onNav = { tab -> main.post { app.navTab = tab; app.runScreenOpen = false } },
@@ -65,6 +77,7 @@ class MainActivity : ComponentActivity() {
         onClearLog = { LogBus.clear() },
         onCopyLog = { copyLog() },
         onInstallManager = { installManager() },
+        onRequestShizuku = { requestShizuku() },
         onToggleSimulateRooted = { on -> main.post { app.simulateRooted = on } },
         onSelectThemeMode = { mode -> main.post { app.themeMode = mode } },
         onSelectCompactRows = { on -> main.post { app.compactRows = on } },
@@ -79,6 +92,10 @@ class MainActivity : ComponentActivity() {
         refreshRootStatus()
         refreshManagerState()
         LogBus.addListener(uiLogListener)
+        Shizuku.addBinderReceivedListenerSticky(binderReceived)
+        Shizuku.addBinderDeadListener(binderDead)
+        Shizuku.addRequestPermissionResultListener(permissionResult)
+        refreshShizuku()
         setContent {
             XringTheme(mode = app.colorSchemeMode) {
                 AppShell(app, actions)
@@ -89,19 +106,43 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         // 系统安装器装完会回到这里，重新读一次管理器状态；root 状态也要重算。
+        // 从外部启动 Shizuku 或授权后回到这里，状态也要重算。
         refreshRootStatus()
         refreshManagerState()
+        refreshShizuku()
     }
 
     override fun onDestroy() {
         // 仅移除 UI 监听：绝不杀提权子进程、不关其 stdout 管道。
         LogBus.removeListener(uiLogListener)
+        Shizuku.removeBinderReceivedListener(binderReceived)
+        Shizuku.removeBinderDeadListener(binderDead)
+        Shizuku.removeRequestPermissionResultListener(permissionResult)
         super.onDestroy()
     }
 
     private fun refreshRootStatus() {
         val status = RootProbe.probe()
         main.post { app.rootStatus = status }
+    }
+
+    private fun refreshShizuku() {
+        main.post {
+            app.shizukuState = when {
+                !Shizuku.pingBinder() -> ShizukuState.NOT_RUNNING
+                Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED ->
+                    ShizukuState.GRANTED
+                else -> ShizukuState.NOT_GRANTED
+            }
+        }
+    }
+
+    /** 不判断装没装，直接要权限；Shizuku 自己弹窗。 */
+    private fun requestShizuku() {
+        ShizukuShell.requestPermission { msg ->
+            LogBus.append("[!] Shizuku：$msg")
+            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun refreshManagerState() {

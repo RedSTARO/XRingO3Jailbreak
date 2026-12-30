@@ -18,6 +18,24 @@ enum class RunState { IDLE, RUNNING, SUCCESS, FAILED }
 /** KSU 管理器状态：未装 / 版本不符 / 就绪。 */
 enum class KsuManagerState { NOT_INSTALLED, MISMATCH, OK }
 
+/**
+ * Shizuku 可用状态。不检测是否安装——装没装由 binder 是否活着反映，未授权时弹权限请求。
+ * 98260 / 99491 / 64560 需 shell 域（tracefs kprobe + slabinfo 在 App 域被拒）。
+ */
+enum class ShizukuState { NOT_RUNNING, NOT_GRANTED, GRANTED }
+
+fun ShizukuState.label(): String = when (this) {
+    ShizukuState.NOT_RUNNING -> "Shizuku 未运行"
+    ShizukuState.NOT_GRANTED -> "等待 Shizuku 授权"
+    ShizukuState.GRANTED -> "Shizuku 已授权"
+}
+
+fun ShizukuState.hint(): String = when (this) {
+    ShizukuState.NOT_RUNNING -> "Shizuku 服务未运行。请先启动 Shizuku，再点下方按钮重新检测。"
+    ShizukuState.NOT_GRANTED -> "等待 Shizuku 授权。若未弹出授权窗口，点下方「请求授权」重试。"
+    ShizukuState.GRANTED -> "已获得 shell 域执行权限，可以开始提权。"
+}
+
 /** 全局 UI 状态：由 MainActivity 持有，Compose 读取（参考实现模式）。 */
 class AppState {
     var navTab by mutableStateOf(0)
@@ -26,6 +44,9 @@ class AppState {
     var busy by mutableStateOf(false)
     var logLines by mutableStateOf<List<String>>(emptyList())
     var rootStatus by mutableStateOf(RootStatus.UNKNOWN)
+
+    /** Shizuku 可用状态：98260 / 99491 / 64560 需 shell 域，未授权时 UI 弹授权。 */
+    var shizukuState by mutableStateOf(ShizukuState.NOT_RUNNING)
 
     /** UI 预览开关：强制主页显示绿钩，不影响真实提权链。 */
     var simulateRooted by mutableStateOf(false)
@@ -67,6 +88,7 @@ class AppActions(
     val onClearLog: () -> Unit,
     val onCopyLog: () -> Unit,
     val onInstallManager: () -> Unit,
+    val onRequestShizuku: () -> Unit,
     val onToggleSimulateRooted: (Boolean) -> Unit,
     val onSelectThemeMode: (Int) -> Unit,
     val onSelectCompactRows: (Boolean) -> Unit,

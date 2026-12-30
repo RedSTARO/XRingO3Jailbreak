@@ -61,5 +61,10 @@ dependencies {
     // 底栏 GlassNavigationBar（KernelSU 管理器 miuix 底栏同款）
     implementation(libs.miuix.glass)
 
+    // Shizuku：98260 / 99491 / 64560 需 shell 域执行（tracefs kprobe 与 /proc/slabinfo
+    // 在 App 域 untrusted_app 被 SELinux 拒绝），借 Shizuku 的 shell（uid 2000）跑。
+    implementation(libs.shizuku.api)
+    implementation(libs.shizuku.provider)
+
     debugImplementation(libs.androidx.compose.ui.tooling)
 }
