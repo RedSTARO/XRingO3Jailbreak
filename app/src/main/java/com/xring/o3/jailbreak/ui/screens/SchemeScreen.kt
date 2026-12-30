@@ -44,10 +44,13 @@ fun SchemeScreen(app: AppState, actions: AppActions) {
             )
         }
         items(CveScheme.entries.toList()) { scheme ->
+            val fixed = app.schemeKernelFixed(scheme)
             CveSchemeCard(
                 scheme = scheme,
                 selected = app.scheme == scheme,
                 onSelect = { actions.onSelectScheme(scheme) },
+                disabled = fixed,
+                disabledNote = if (fixed) "该内核版本已修复此漏洞，方案禁用" else null,
             )
         }
         item {

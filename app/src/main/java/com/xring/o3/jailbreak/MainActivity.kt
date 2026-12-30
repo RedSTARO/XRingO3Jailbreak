@@ -16,6 +16,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.core.content.FileProvider
+import com.xring.o3.jailbreak.engine.CveScheme
 import com.xring.o3.jailbreak.engine.LogBus
 import com.xring.o3.jailbreak.engine.PrivilegeEngine
 import com.xring.o3.jailbreak.engine.RootProbe
@@ -89,6 +90,11 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         engine = PrivilegeEngine(this)
         app.compat = checkDeviceCompat(Build.DEVICE, engine.kernelVersion())
+        // 默认方案在当前内核已修复时切到可用方案（如 lhasa 上 98260 已修 → 99491）。
+        if (app.schemeKernelFixed(app.scheme)) {
+            app.scheme = CveScheme.entries.first { app.schemeAvailable(it) }
+            if (app.variant !in app.scheme.variants) app.variant = app.scheme.variants.first()
+        }
         refreshRootStatus()
         refreshManagerState()
         LogBus.addListener(uiLogListener)

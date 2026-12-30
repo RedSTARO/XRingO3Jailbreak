@@ -11,6 +11,7 @@ import com.xring.o3.jailbreak.engine.RootStatus
 import com.xring.o3.jailbreak.engine.StagePhase
 import com.xring.o3.jailbreak.engine.StageState
 import com.xring.o3.jailbreak.engine.checkDeviceCompat
+import com.xring.o3.jailbreak.engine.kernel98260Fixed
 
 /** 执行状态四态，驱动顶栏状态 chip 与主按钮文案。 */
 enum class RunState { IDLE, RUNNING, SUCCESS, FAILED }
@@ -86,6 +87,13 @@ class AppState {
 
     val rootReady: Boolean get() = rootStatus.rootReady || simulateRooted
     val kernel: String get() = System.getProperty("os.version") ?: ""
+
+    /** 该方案在当前内核是否已修复（目前仅 98260 有确认的内核修复：lhasa gc3cd730ba182）。 */
+    fun schemeKernelFixed(scheme: CveScheme): Boolean =
+        scheme == CveScheme.CVE_98260 && kernel98260Fixed(kernel)
+
+    /** 方案在当前内核是否可用（未修复）。 */
+    fun schemeAvailable(scheme: CveScheme): Boolean = !schemeKernelFixed(scheme)
 }
 
 /** UI → Activity 的全部点击回调。 */

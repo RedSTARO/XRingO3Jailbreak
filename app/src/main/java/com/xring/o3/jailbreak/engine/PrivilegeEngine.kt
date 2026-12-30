@@ -91,9 +91,16 @@ class PrivilegeEngine(private val context: Context) {
                 run143204(scheme, variant, libs, ksuKo, ksufdKo, filesDir, onStageChange)
             }
             else -> {
-                // 98260 / 99491 / 64560：tracefs kprobe 与 /proc/slabinfo 在 App 域
-                // （untrusted_app）被 SELinux 拒绝（lhasa 实测 Permission denied），
-                // 必须借 Shizuku 的 shell 域（uid 2000）执行。
+                // 98260 在已修复内核上竞态窗口关闭（de_thread 后立即清理 POSIX timers）：
+                // 直接禁用并提示，不再跑竞态（lhasa gc3cd730ba182 实测 21 次全 miss）。
+                if (scheme == CveScheme.CVE_98260 && kernel98260Fixed(kernelVersion())) {
+                    LogBus.append("[*] ${scheme.cveId} 在该内核已修复（de_thread 后立即清理 POSIX timers）")
+                    LogBus.append("[*] 竞态窗口关闭，无法触发 UAF；该方案在此内核禁用")
+                    return RunResult(false, EXIT_KERNEL_FIXED, 0)
+                }
+                // 99491 / 64560（及未修复内核上的 98260）：tracefs kprobe 与
+                // /proc/slabinfo 在 App 域（untrusted_app）被 SELinux 拒绝（lhasa 实测
+                // Permission denied），必须借 Shizuku 的 shell 域（uid 2000）执行。
                 if (!ShizukuShell.granted()) {
                     LogBus.append("[-] ${scheme.cveId} 需 shell 域：tracefs kprobe 与 /proc/slabinfo 在 App 域被拒")
                     LogBus.append("[-] 请授予 Shizuku 权限后重试")

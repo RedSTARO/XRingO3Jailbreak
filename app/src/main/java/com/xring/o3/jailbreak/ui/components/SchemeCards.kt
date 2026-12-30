@@ -23,13 +23,20 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
-/** CVE 方案选择卡：选中时绿底，选择控件用 MIUIx 原生 RadioButton。 */
+/** CVE 方案选择卡：选中时绿底，选择控件用 MIUIx 原生 RadioButton。disabled 时灰显并提示（如 98260 已修复内核）。 */
 @Composable
-fun CveSchemeCard(scheme: CveScheme, selected: Boolean, onSelect: () -> Unit) {
+fun CveSchemeCard(
+    scheme: CveScheme,
+    selected: Boolean,
+    onSelect: () -> Unit,
+    disabled: Boolean = false,
+    disabledNote: String? = null,
+) {
     val statusColors = xringStatusColors()
+    val active = selected && !disabled
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = if (selected) {
+        colors = if (active) {
             CardDefaults.defaultColors(
                 statusColors.readyBg,
                 MiuixTheme.colorScheme.onSurfaceContainer,
@@ -37,8 +44,8 @@ fun CveSchemeCard(scheme: CveScheme, selected: Boolean, onSelect: () -> Unit) {
         } else {
             CardDefaults.defaultColors()
         },
-        onClick = onSelect,
-        showIndication = true,
+        onClick = { if (!disabled) onSelect() },
+        showIndication = !disabled,
         pressFeedbackType = PressFeedbackType.Tilt,
     ) {
         Row(
@@ -46,15 +53,20 @@ fun CveSchemeCard(scheme: CveScheme, selected: Boolean, onSelect: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             RadioButton(
-                selected = selected,
+                selected = active,
                 onClick = null,
                 modifier = Modifier.padding(end = 12.dp),
             )
             Column {
                 Text(
-                    text = "${scheme.displayName}（${scheme.cveId}）",
+                    text = buildString {
+                        append("${scheme.displayName}（${scheme.cveId}）")
+                        if (disabled) append(" · 已修复")
+                    },
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold,
+                    color = if (disabled) MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    else MiuixTheme.colorScheme.onSurface,
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
@@ -64,7 +76,8 @@ fun CveSchemeCard(scheme: CveScheme, selected: Boolean, onSelect: () -> Unit) {
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "风险：${scheme.riskNote}",
+                    text = if (disabled && disabledNote != null) disabledNote
+                    else "风险：${scheme.riskNote}",
                     fontSize = 12.sp,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )

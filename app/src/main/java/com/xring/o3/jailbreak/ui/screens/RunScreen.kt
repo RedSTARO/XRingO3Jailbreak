@@ -57,6 +57,15 @@ fun RunScreen(app: AppState, actions: AppActions) {
                 )
             }
         }
+        // 已修复内核提示：该方案在此内核竞态窗口关闭，禁用并提示更换方案。
+        if (app.schemeKernelFixed(app.scheme)) {
+            item {
+                WarningCard(
+                    "${app.scheme.cveId} 在该内核已修复（de_thread 后立即清理 POSIX timers），" +
+                        "竞态窗口关闭；请更换方案",
+                )
+            }
+        }
         // P1 → P2 → P3 阶段卡（miuix 行 + MIUIx 符号状态图标）。
         item {
             StageProgressCard(app.stageStates, modifier = Modifier.fillMaxWidth())
@@ -79,7 +88,7 @@ fun RunScreen(app: AppState, actions: AppActions) {
         item {
             Button(
                 onClick = actions.onStart,
-                enabled = !app.busy,
+                enabled = !app.busy && !app.schemeKernelFixed(app.scheme),
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColorsPrimary(),
             ) {
