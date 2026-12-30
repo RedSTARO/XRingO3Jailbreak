@@ -66,6 +66,10 @@ class MainActivity : ComponentActivity() {
         onCopyLog = { copyLog() },
         onInstallManager = { installManager() },
         onToggleSimulateRooted = { on -> main.post { app.simulateRooted = on } },
+        onSelectThemeMode = { mode -> main.post { app.themeMode = mode } },
+        onSelectCompactRows = { on -> main.post { app.compactRows = on } },
+        onSelectShowIcons = { on -> main.post { app.showIcons = on } },
+        onSelectShowStorage = { on -> main.post { app.showStorage = on } },
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -77,7 +81,7 @@ class MainActivity : ComponentActivity() {
         refreshManagerState()
         LogBus.addListener(uiLogListener)
         setContent {
-            XringTheme {
+            XringTheme(mode = app.colorSchemeMode) {
                 AppShell(app, actions)
             }
         }

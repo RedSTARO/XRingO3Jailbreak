@@ -7,25 +7,31 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import com.xring.o3.jailbreak.ui.AppActions
 import com.xring.o3.jailbreak.ui.AppState
+import com.xring.o3.jailbreak.ui.gallery.AboutCard
+import com.xring.o3.jailbreak.ui.gallery.AppearanceCard
+import com.xring.o3.jailbreak.ui.gallery.GalleryFirstHeading
+import com.xring.o3.jailbreak.ui.gallery.GalleryHeading
+import com.xring.o3.jailbreak.ui.gallery.GalleryHelpDialog
+import com.xring.o3.jailbreak.ui.gallery.GalleryNextHeading
+import com.xring.o3.jailbreak.ui.gallery.OverviewToggleCard
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.preference.SwitchPreference
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import androidx.compose.foundation.layout.Column
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
 
-/** 设置页：UI 预览开关 + 关于与参考链接。 */
+/** 设置页——DeviceGallery 模板的展示层设计：外观/概览开关 + 调试 + 关于。 */
 @Composable
 fun SettingsScreen(app: AppState, actions: AppActions) {
     val uriHandler = LocalUriHandler.current
+    var help by rememberSaveable { mutableStateOf(false) }
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -34,13 +40,26 @@ fun SettingsScreen(app: AppState, actions: AppActions) {
         contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp),
     ) {
         item {
-            Text(
-                text = "调试",
-                fontSize = 22.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MiuixTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(top = 8.dp),
+            AppearanceCard(
+                themeMode = app.themeMode,
+                onThemeMode = actions.onSelectThemeMode,
+                compactRows = app.compactRows,
+                onCompactRows = actions.onSelectCompactRows,
             )
+        }
+        item {
+            SmallTitle("概览", GalleryHeading, insideMargin = GalleryNextHeading)
+        }
+        item {
+            OverviewToggleCard(
+                showIcons = app.showIcons,
+                onShowIcons = actions.onSelectShowIcons,
+                showStorage = app.showStorage,
+                onShowStorage = actions.onSelectShowStorage,
+            )
+        }
+        item {
+            SmallTitle("调试", GalleryHeading, insideMargin = GalleryFirstHeading)
         }
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
@@ -53,28 +72,16 @@ fun SettingsScreen(app: AppState, actions: AppActions) {
             }
         }
         item {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                ArrowPreference(
-                    title = "关于本应用",
-                    summary = "XRingO3Jailbreak · 运行时内核漏洞利用 + 热加载 KernelSU LKM · 临时 root 重启即失效",
-                )
-                HorizontalDivider()
-                ArrowPreference(
-                    title = "UI 库",
-                    summary = "compose-miuix-ui/miuix（KernelSU 管理器同款）",
-                    onClick = { uriHandler.openUri("https://github.com/compose-miuix-ui/miuix") },
-                )
-                ArrowPreference(
-                    title = "KernelSU",
-                    summary = "tiann/KernelSU",
-                    onClick = { uriHandler.openUri("https://github.com/tiann/KernelSU") },
-                )
-                ArrowPreference(
-                    title = "参考实现",
-                    summary = "ChaYeWuu 三 CVE 仓库（98260 / 99491 / 143204）",
-                    onClick = { uriHandler.openUri("https://github.com/ChaYeWuu/xring-CVE-2026-98260-OS4.0") },
-                )
-            }
+            SmallTitle("关于", GalleryHeading, insideMargin = GalleryNextHeading)
+        }
+        item {
+            AboutCard(
+                onHelp = { help = true },
+                onUiLib = { uriHandler.openUri("https://github.com/compose-miuix-ui/miuix") },
+                onKernelsu = { uriHandler.openUri("https://github.com/tiann/KernelSU") },
+                onReference = { uriHandler.openUri("https://github.com/ChaYeWuu/xring-CVE-2026-98260-OS4.0") },
+            )
         }
     }
+    GalleryHelpDialog(show = help, onDismiss = { help = false })
 }

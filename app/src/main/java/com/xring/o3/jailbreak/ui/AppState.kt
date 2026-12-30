@@ -4,6 +4,7 @@ import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import com.xring.o3.jailbreak.engine.CveScheme
 import com.xring.o3.jailbreak.engine.KsuManagerVariant
 import com.xring.o3.jailbreak.engine.RootStatus
@@ -38,6 +39,20 @@ class AppState {
     var managerVersion by mutableStateOf<String?>(null)
     var stageStates by mutableStateOf<Map<StagePhase, StageState>>(emptyMap())
 
+    /** 外观：0 跟随系统、1 浅色、2 深色（设置页下拉控制）。 */
+    var themeMode by mutableStateOf(0)
+
+    /** 展示开关（DeviceGallery 模板的概览开关，仅影响显示）。 */
+    var compactRows by mutableStateOf(false)
+    var showIcons by mutableStateOf(true)
+    var showStorage by mutableStateOf(true)
+
+    val colorSchemeMode: ColorSchemeMode get() = when (themeMode) {
+        1 -> ColorSchemeMode.Light
+        2 -> ColorSchemeMode.Dark
+        else -> ColorSchemeMode.System
+    }
+
     val rootReady: Boolean get() = rootStatus.rootReady || simulateRooted
     val kernel: String get() = System.getProperty("os.version") ?: ""
 }
@@ -54,4 +69,8 @@ class AppActions(
     val onCopyLog: () -> Unit,
     val onInstallManager: () -> Unit,
     val onToggleSimulateRooted: (Boolean) -> Unit,
+    val onSelectThemeMode: (Int) -> Unit,
+    val onSelectCompactRows: (Boolean) -> Unit,
+    val onSelectShowIcons: (Boolean) -> Unit,
+    val onSelectShowStorage: (Boolean) -> Unit,
 )
