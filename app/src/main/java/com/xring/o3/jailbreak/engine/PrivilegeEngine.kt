@@ -104,6 +104,13 @@ class PrivilegeEngine(private val context: Context) {
         pb.environment().putAll(baseEnv(filesDir))
         // XRING_APP_MODE：无 tty 环境下 root 子进程确认身份即退出，避免主进程永久阻塞。
         pb.environment()["XRING_APP_MODE"] = "1"
+        // App 域 staging：exploit 默认读 /data/local/tmp，这里用环境变量把它指向 filesDir
+        // 里引擎原子落盘的模块（App 域写不了 /data/local/tmp，故走 env 覆盖）。
+        pb.environment()["XRING_KSU_KO"] = File(filesDir, "ksu_variant.ko").absolutePath
+        pb.environment()["XRING_KSUFD_KO"] = File(filesDir, "ksufd_variant.ko").absolutePath
+        val ksudStaging = File(filesDir, "ksud_staging")
+        if (ksudStaging.exists())
+            pb.environment()["XRING_KSUD_STAGING"] = ksudStaging.absolutePath
 
         val p = runCatching { pb.start() }.getOrElse { e ->
             LogBus.append("[-] 启动 exploit 失败：${e.message}")
