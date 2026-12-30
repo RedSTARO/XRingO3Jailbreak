@@ -1184,12 +1184,18 @@ static const struct ksu_symbol ksu_symbols_v3[] = {
     {"init_user_ns", UINT64_C(0xffffffc0826e10d8)},
     {"inode_owner_or_capable", UINT64_C(0xffffffc08026e674)},
     {"security_validate_transition", UINT64_C(0xffffffc0802cfad0)},
+    {"anon_inode_getfd", UINT64_C(0xffffffc08023b6c0)},
+    {"fsnotify_destroy_group", UINT64_C(0xffffffc080429f7c)},
+    {"mutex_trylock", UINT64_C(0xffffffc08131af38)},
 };
 
 static const struct ksu_symbol *ksu_symbols = ksu_symbols_v2;
-
-#define KSU_SYMBOL_COUNT (sizeof(ksu_symbols_v2) / sizeof(ksu_symbols_v2[0]))
-
+/*
+ * 活动表条目数。v3 比 v2 多 3 个符号（官方 KernelSU ko 32767 需要
+ * anon_inode_getfd / fsnotify_destroy_group / mutex_trylock），两表长度不同，
+ * 故按所选表动态设置，不能用单一编译期宏。
+ */
+static size_t ksu_sym_count = sizeof(ksu_symbols_v2) / sizeof(ksu_symbols_v2[0]);
 
 static const struct ksu_symbol *ksu_symbol_find(const char *name)
 {
@@ -1199,7 +1205,7 @@ static const struct ksu_symbol *ksu_symbol_find(const char *name)
      * 线性查找。二分要求严格字典序，跨版本换表时只要有一条排错就会静默
      * 查不到，而两百多条的 strcmp 开销可以忽略。
      */
-    for (i = 0; i < KSU_SYMBOL_COUNT; i++)
+    for (i = 0; i < ksu_sym_count; i++)
         if (!strcmp(name, ksu_symbols[i].name))
             return &ksu_symbols[i];
     return NULL;
@@ -1696,10 +1702,12 @@ static int select_kernel_links(void)
         link_ksys_write_lr        = 0xffffffc0801620b8ULL;
         link_selinux_avc          = 0xffffffc082967e10ULL;
         ksu_symbols = ksu_symbols_v3;
+        ksu_sym_count = sizeof(ksu_symbols_v3) / sizeof(ksu_symbols_v3[0]);
         return 1;
     }
     if (strstr(u.release, "-abogki553682993-4k")) {
         ksu_symbols = ksu_symbols_v2;   /* 链接表默认值已是 v2 */
+        ksu_sym_count = sizeof(ksu_symbols_v2) / sizeof(ksu_symbols_v2[0]);
         return 1;
     }
     return 0;
