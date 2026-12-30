@@ -56,6 +56,24 @@ build_98260 7kimisu  -DKSU_BRANCH_7KIMISU
 build_98260 nova     -DKSU_BRANCH_NOVA
 
 # ---------------------------------------------------------------------------
+# CVE-2026-64560 —— lhasa 专属，复用 98260 骨架（exploit-64560.c + race_64560.inc）。
+# 与 98260 同引入 commit 谱系、不同竞态；分支宏与 98260 一致。
+# ---------------------------------------------------------------------------
+build_64560() {
+    branch="$1"; shift
+    echo "[64560] $branch"
+    # shellcheck disable=SC2086
+    "$CC" -O2 -static -DKSU_DEFUSE_DISPATCHER -DKSU_NO_ALIAS_PATCH $@ \
+        -o "$OUT/xr64560-$branch" "$SRC/64560/exploit-64560.c"
+}
+
+build_64560 kernelsu
+build_64560 sukisu   -DKSU_BRANCH_SUKISU
+build_64560 ksunext  -DKSU_BRANCH_KSUNEXT
+build_64560 7kimisu  -DKSU_BRANCH_7KIMISU
+build_64560 nova     -DKSU_BRANCH_NOVA
+
+# ---------------------------------------------------------------------------
 # CVE-2026-99491 —— 五个方案共用 xr99491.c，变体差异全部经 -D 传入
 # （显示名 + KSU 模块路径；ksufd 设备上统一落 /data/local/tmp/ksufd.ko）。
 # 五个变体是五个不同的二进制（参考仓库 jniLibs 预编译件 md5 互不相同）。

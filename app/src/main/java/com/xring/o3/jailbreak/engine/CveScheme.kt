@@ -96,6 +96,23 @@ enum class CveScheme(
             StageMarker(Regex("(RESULT=KSU_LIVE|MODULE_LIVE_)"), StagePhase.P3),
         ),
     ),
+    CVE_64560(
+        id = "64560",
+        cveId = "CVE-2026-64560",
+        displayName = "64560 posix-cpu-timers UAF",
+        primitive = "posix-cpu-timers UAF：非 leader exec() 竞态（sys_timer_delete vs de_thread），悬空 cpu-timer 节点经 cross-cache 接管派生 root cred",
+        riskNote = "纳秒级竞态窗口最窄；收尸编排修复（stage-2 加 REAPER、跨段先收割）后 panic 可控",
+        managerNote = "复用 98260 骨架与管理器资产，与 98260 独立竞态并存",
+        autoRounds = 1,
+        helperLayout = HelperLayout.PerVariant("xr64560-"),
+        variants = KsuManagerVariant.entries.toList(),
+        successMarkers = listOf(Regex("KSU_STATE READY")),
+        stageMarkers = listOf(
+            StageMarker(Regex("KASLR_SLIDE_PASS"), StagePhase.P1),
+            StageMarker(Regex("STAGE8_(DIRECT_SELINUX|PERMISSIVE)_PASS"), StagePhase.P2),
+            StageMarker(Regex("KSU_STATE READY"), StagePhase.P3),
+        ),
+    ),
     ;
 
     /**
@@ -104,13 +121,13 @@ enum class CveScheme(
      * 143204 的非 kernelsu 分支与 99491 共用 ksufd）。差异表见 native/SOURCES.md。
      */
     fun moduleAsset(v: KsuManagerVariant): String = when (this) {
-        CVE_98260, CVE_99491 -> v.moduleAsset
+        CVE_98260, CVE_99491, CVE_64560 -> v.moduleAsset
         CVE_143204 ->
             if (v == KsuManagerVariant.KERNELSU) "kernelsu-violin-143204.ko" else v.moduleAsset
     }
 
     fun ksufdAsset(v: KsuManagerVariant): String = when (this) {
-        CVE_98260 -> v.ksufdAsset
+        CVE_98260, CVE_64560 -> v.ksufdAsset
         CVE_99491 ->
             if (v == KsuManagerVariant.KERNELSU) "ksufd-99491.ko" else "ksufd-99491-${v.key}.ko"
         CVE_143204 ->
@@ -118,14 +135,14 @@ enum class CveScheme(
     }
 
     fun managerAsset(v: KsuManagerVariant): String = when (this) {
-        CVE_98260, CVE_99491 -> v.managerAsset
+        CVE_98260, CVE_99491, CVE_64560 -> v.managerAsset
         CVE_143204 ->
             if (v == KsuManagerVariant.KERNELSU) "kernelsu-manager-143204.apk" else v.managerAsset
     }
 
     /** ksud 仅 98260 / 99491 的非 KernelSU 分支需要；143204 链无 ksud。 */
     fun ksudAsset(v: KsuManagerVariant): String? = when (this) {
-        CVE_98260, CVE_99491 -> v.ksudAsset
+        CVE_98260, CVE_99491, CVE_64560 -> v.ksudAsset
         CVE_143204 -> null
     }
 
