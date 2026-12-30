@@ -7,6 +7,14 @@ import androidx.compose.ui.graphics.Color
 /** KernelSU 管理器主页绿钩用色（与 HomeMiuix.kt 对齐）。 */
 val XringGreenCheck = Color(0xFF36D167)
 
+/**
+ * 页面背景：暗色纯黑、亮色纯白（session-4b27527a 统一外观结论：
+ * "纯黑页面上独立深灰卡片"），卡片用 miuix surfaceContainer 悬浮其上。
+ */
+@Composable
+fun xringPageBackground(): Color =
+    if (isSystemInDarkTheme()) Color(0xFF000000) else Color(0xFFFFFFFF)
+
 /** 终端面板配色（与参考实现 Theme.kt 对齐）。 */
 object TerminalColors {
     val bg = Color(0xFF0B1220)

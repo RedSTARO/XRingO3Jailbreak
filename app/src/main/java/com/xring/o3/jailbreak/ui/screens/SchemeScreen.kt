@@ -22,6 +22,7 @@ import com.xring.o3.jailbreak.ui.components.VariantListCard
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** 方案页：三个 CVE 方案选择 + KernelSU 管理器分支选择 + 提权入口。 */
 @Composable
@@ -36,9 +37,10 @@ fun SchemeScreen(app: AppState, actions: AppActions) {
         item {
             Text(
                 text = "CVE 提权方案",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.padding(top = 4.dp),
+                fontSize = 22.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MiuixTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(top = 8.dp),
             )
         }
         items(CveScheme.entries.toList()) { scheme ->
@@ -51,9 +53,10 @@ fun SchemeScreen(app: AppState, actions: AppActions) {
         item {
             Text(
                 text = "KernelSU 管理器分支 · ${app.scheme.managerNote}",
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.padding(top = 4.dp),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MiuixTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(top = 8.dp),
             )
         }
         item {

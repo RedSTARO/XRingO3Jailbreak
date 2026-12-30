@@ -62,7 +62,7 @@ fun HomeScreen(app: AppState, actions: AppActions) {
         if (app.compat.blocked) {
             item {
                 WarningCard(
-                    "当前内核=${app.kernel} 机型=${Build.DEVICE}；需 *$TARGET_KERNEL_HINT 内核 + " +
+                    "当前内核 ${app.kernel} · 机型 ${Build.DEVICE}；需 *$TARGET_KERNEL_HINT 内核 + " +
                         SUPPORTED_DEVICES.joinToString("/") + " 等玄戒机型（含 O3 机型）",
                 )
             }
@@ -88,7 +88,6 @@ fun HomeScreen(app: AppState, actions: AppActions) {
                             Icons.Rounded.Info,
                             "管理器状态",
                             modifier = Modifier.padding(end = 6.dp),
-                            tint = if (app.managerState == KsuManagerState.OK) XringGreenCheck else androidx.compose.ui.graphics.Color.Unspecified,
                         )
                     },
                     endActions = {

@@ -3,6 +3,7 @@ package com.xring.o3.jailbreak.ui.components
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,12 +11,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -54,6 +57,7 @@ fun RootStatusCard(
             val statusColors = xringStatusColors()
             Card(
                 modifier = Modifier.fillMaxWidth(),
+                insideMargin = PaddingValues(0.dp),
                 colors = CardDefaults.defaultColors(
                     color = statusColors.readyBg,
                     contentColor = MiuixTheme.colorScheme.onSurfaceContainer,
@@ -62,7 +66,13 @@ fun RootStatusCard(
                 showIndication = true,
                 pressFeedbackType = PressFeedbackType.Tilt,
             ) {
-                Box(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                // 圆环绿钩在卡片右下角裁切（对齐 KernelSU v3.3.2 真机效果）。
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min)
+                        .clip(RoundedCornerShape(CardDefaults.CornerRadius)),
+                ) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()

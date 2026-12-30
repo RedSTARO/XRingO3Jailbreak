@@ -22,31 +22,38 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.xring.o3.jailbreak.ui.components.TerminalPanel
 import com.xring.o3.jailbreak.ui.screens.HomeScreen
 import com.xring.o3.jailbreak.ui.screens.RunScreen
 import com.xring.o3.jailbreak.ui.screens.SchemeScreen
 import com.xring.o3.jailbreak.ui.screens.SettingsScreen
 import com.xring.o3.jailbreak.ui.theme.XringGreenCheck
+import com.xring.o3.jailbreak.ui.theme.xringPageBackground
+import top.yukonga.miuix.kmp.basic.FloatingNavigationBar
+import top.yukonga.miuix.kmp.basic.FloatingNavigationBarItem
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.NavigationBar
-import top.yukonga.miuix.kmp.basic.NavigationBarItem
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** 应用外壳：顶栏（含状态 chip 与返回）+ 内容区 + 底部导航，全页面统一 KernelSU 风格。 */
+/**
+ * 应用外壳——统一 KernelSU 管理器风格（session-4b27527a 的外观结论）：
+ * 纯黑/纯白页面背景 + 独立灰卡片、大标题融入页面、单色图标、蓝色控件、
+ * 浮动导航栏；明暗两套主题同构。
+ */
 @Composable
 fun AppShell(app: AppState, actions: AppActions) {
     BackHandler(enabled = app.runScreenOpen) { actions.onCloseRun() }
+    val pageBg = xringPageBackground()
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MiuixTheme.colorScheme.background),
+            .background(pageBg),
     ) {
         TopAppBar(
             title = "XRingO3 提权",
+            largeTitle = "XRingO3 提权",
             subtitle = if (app.runScreenOpen) app.scheme.cveId else statusLine(app),
+            color = pageBg,
             navigationIcon = {
                 if (app.runScreenOpen) {
                     Icon(
@@ -55,7 +62,7 @@ fun AppShell(app: AppState, actions: AppActions) {
                         modifier = Modifier
                             .padding(start = 4.dp)
                             .size(24.dp)
-                            .clickableBack(actions.onCloseRun),
+                            .clickable(onClick = actions.onCloseRun),
                     )
                 }
             },
@@ -69,31 +76,36 @@ fun AppShell(app: AppState, actions: AppActions) {
                 else -> SettingsScreen(app, actions)
             }
         }
-        NavigationBar {
-            NavigationBarItem(
-                selected = app.navTab == 0 && !app.runScreenOpen,
-                onClick = { actions.onNav(0) },
-                icon = Icons.Rounded.Home,
-                label = "主页",
-            )
-            NavigationBarItem(
-                selected = app.navTab == 1 && !app.runScreenOpen,
-                onClick = { actions.onNav(1) },
-                icon = Icons.Rounded.ListAlt,
-                label = "方案",
-            )
-            NavigationBarItem(
-                selected = app.navTab == 2 && !app.runScreenOpen,
-                onClick = { actions.onNav(2) },
-                icon = Icons.Rounded.Settings,
-                label = "设置",
-            )
+        FloatingNavigationBar {
+            NavigationItems(app, actions)
         }
     }
 }
 
-private fun Modifier.clickableBack(onClick: () -> Unit): Modifier =
-    this.clickable(onClick = onClick)
+@Composable
+private fun NavigationItems(app: AppState, actions: AppActions) {
+    val onHome = app.navTab == 0 && !app.runScreenOpen
+    val onScheme = app.navTab == 1 && !app.runScreenOpen
+    val onSettings = app.navTab == 2 && !app.runScreenOpen
+    FloatingNavigationBarItem(
+        selected = onHome,
+        onClick = { actions.onNav(0) },
+        icon = Icons.Rounded.Home,
+        label = "主页",
+    )
+    FloatingNavigationBarItem(
+        selected = onScheme,
+        onClick = { actions.onNav(1) },
+        icon = Icons.Rounded.ListAlt,
+        label = "方案",
+    )
+    FloatingNavigationBarItem(
+        selected = onSettings,
+        onClick = { actions.onNav(2) },
+        icon = Icons.Rounded.Settings,
+        label = "设置",
+    )
+}
 
 private fun statusLine(app: AppState): String = when (app.runState) {
     RunState.IDLE -> if (app.rootReady) "临时 root 工作中" else "未提权"

@@ -17,6 +17,7 @@ import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
@@ -35,8 +36,10 @@ fun SettingsScreen(app: AppState, actions: AppActions) {
         item {
             Text(
                 text = "调试",
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.padding(top = 4.dp),
+                fontSize = 22.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MiuixTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(top = 8.dp),
             )
         }
         item {
