@@ -193,6 +193,14 @@ class MainActivity : ComponentActivity() {
                     app.busy = false
                     app.runState = if (result.success) RunState.SUCCESS else RunState.FAILED
                     refreshRootStatus()
+                    if (result.success) {
+                        Toast.makeText(
+                            this,
+                            "提权成功 · 打开 ${app.variant.displayName} 管理器",
+                            Toast.LENGTH_LONG,
+                        ).show()
+                        openManager()
+                    }
                 }
             },
         )
@@ -269,4 +277,19 @@ class MainActivity : ComponentActivity() {
 
     private fun canRequestPackageInstalls(): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.O || packageManager.canRequestPackageInstalls()
+
+    /** root 成功后打开对应的管理器（按当前分支的管理器包名拉起）。 */
+    private fun openManager() {
+        val pkg = app.variant.managerPackage
+        val intent = packageManager.getLaunchIntentForPackage(pkg)
+        if (intent == null) {
+            Toast.makeText(this, "${app.variant.displayName} 管理器未安装", Toast.LENGTH_SHORT).show()
+            return
+        }
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { startActivity(intent) }
+            .onFailure {
+                Toast.makeText(this, "打开管理器失败：${it.message}", Toast.LENGTH_SHORT).show()
+            }
+    }
 }
