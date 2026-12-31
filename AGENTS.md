@@ -21,9 +21,13 @@
 
 | # | CVE | 漏洞原语 | 备注 |
 |---|-----|----------|------|
-| 1 | **CVE-2026-98260** | 玄戒 O1 家族一键 root | 最稳定，panic 概率最低；可选加载 KernelSU / SukiSU / KernelSU Next / 7kimisu。 |
-| 2 | **CVE-2026-99491** | `wacom` HID 驱动 sibling use-after-free | 受控 8 字节内核写 → root + 宽容 SELinux；五个 Root 方案共用同一利用链。 |
+| 1 | **CVE-2026-98260** | 玄戒 O1 家族一键 root | 最稳定，panic 概率最低；加载官方 KernelSU，可用自定义 .ko 替换。 |
+| 2 | **CVE-2026-99491** | `wacom` HID 驱动 sibling use-after-free | 受控 8 字节内核写 → root + 宽容 SELinux；各方案共用同一利用链骨架。 |
 | 3 | **CVE-2026-143204** | IPv6 TCP "Use-After-Rebirth" 角色切换 UAF | 悬垂 `sk_buff` → `cap_effective` 全开 root；panic 概率高于前两者。 |
+
+管理器只有**官方 KernelSU** 一种（SukiSU / KernelSU Next / 7kimisu / SukiSU Nova 已移除）；
+P3 加载的模块 .ko 允许被用户添加的**自定义 .ko** 替换（`engine/CustomModule.kt`，
+ksufd 影子表与管理器 APK 仍为内置）。
 
 ## TODO
 

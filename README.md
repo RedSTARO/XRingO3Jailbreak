@@ -16,9 +16,13 @@
 
 | # | CVE | 漏洞原语 | 备注 |
 |---|-----|----------|------|
-| 1 | **CVE-2026-98260** | POSIX 定时器竞态 UAF（`CLOCK_THREAD_CPUTIME_ID` × N + mprotect 争用 + `CLONE_VM` 兄弟进程） | 最稳定，panic 概率最低；可选加载 KernelSU / SukiSU / KernelSU Next / 7kimisu / SukiSU Nova |
-| 2 | **CVE-2026-99491** | wacom HID 驱动 sibling UAF（touch + pad 双 uhid 设备），受控 8 字节内核写 | 五个 Root 方案共用同一利用链；KASLR 靠 tracefs kprobe，**native 侧要求 uid=2000（shell 域）**，app 域启动时由门禁报告 |
+| 1 | **CVE-2026-98260** | POSIX 定时器竞态 UAF（`CLOCK_THREAD_CPUTIME_ID` × N + mprotect 争用 + `CLONE_VM` 兄弟进程） | 最稳定，panic 概率最低；加载官方 KernelSU，可用自定义 .ko 替换 |
+| 2 | **CVE-2026-99491** | wacom HID 驱动 sibling UAF（touch + pad 双 uhid 设备），受控 8 字节内核写 | 各方案共用同一利用链骨架；KASLR 靠 tracefs kprobe，**native 侧要求 uid=2000（shell 域）**，app 域启动时由门禁报告 |
 | 3 | **CVE-2026-143204** | IPv6 TCP "Use-After-Rebirth" 角色切换 UAF（悬垂 `sk_buff`） | `cap_effective` 全开 root；panic 概率高于前两者；纯 app 域完整跑通（UMH + 影子 syscall 表） |
+
+管理器只有**官方 KernelSU** 一种（SukiSU / KernelSU Next / 7kimisu / SukiSU Nova 已移除）。
+P3 加载的模块 .ko 允许被用户添加的**自定义 .ko** 替换（方案页「内核模块」卡选择；
+文件复制到应用私有目录后在提权时替换内置模块，ksufd 影子表与管理器 APK 仍为内置）。
 
 提权链（与 `AGENTS.md` 一致）：
 
@@ -36,19 +40,20 @@ app/
 │  ├─ MainActivity.kt            入口：状态持有、管理器安装、日志总线接线
 │  ├─ engine/
 │  │  ├─ CveScheme.kt            三方案元数据 + 资产名解析 + 阶段标记映射
-│  │  ├─ KsuManagerVariant.kt    KernelSU/SukiSU/Next/7kimisu/Nova 分支
+│  │  ├─ KsuManagerVariant.kt    官方 KernelSU 管理器（唯一）
+│  │  ├─ CustomModule.kt         自定义 .ko 模块的保存/读取
 │  │  ├─ DeviceCompat.kt         内核/机型闸门与 exit 32/33
 │  │  ├─ PrivilegeEngine.kt      纯 app 域编排（ProcessBuilder、pump、多轮重试）
 │  │  ├─ StageTracker.kt         P1→P2→P3 状态机
 │  │  ├─ RootProbe.kt            /proc/modules、SELinux 只读探测
 │  │  └─ LogBus.kt               跨 Activity 日志总线
 │  └─ ui/                        KernelSU 风格 miuix 界面（主页绿钩/方案/执行/设置）
-├─ src/main/jniLibs/arm64-v8a/   13 件静态 arm64 helper（lib<name>.so 形式）
-└─ src/main/assets/              模块 .ko / ksufd / ksud / 管理器 APK / profile
+├─ src/main/jniLibs/arm64-v8a/   6 件静态 arm64 helper（lib<name>.so 形式）
+└─ src/main/assets/              官方 KernelSU 模块 .ko / ksufd / 管理器 APK / profile
 native/
 ├─ build.sh                      一键重建全部 helper（NDK clang，静态链接）
 ├─ src/                          三方案 exploit 源码（出处见 SOURCES.md）
-├─ assets/                       资产源库（28 件）
+├─ assets/                       资产源库（8 件）
 └─ SOURCES.md / README.md        出处、md5 差异表、集成约定
 ```
 
@@ -65,7 +70,7 @@ cd native && ./build.sh
 
 ## 已验证
 
-- `assembleDebug` 通过；APK 含 13 件 jniLibs helper 与 28 件资产。
+- `assembleDebug` 通过；APK 含 6 件 jniLibs helper 与 8 件资产（官方 KernelSU 单管理器）。
 - **lhasa 真机**（10.209.31.97:5555，2608BPX34C，Android 17 / SDK 37，内核
   `6.18.21-android17-5-gc3cd730ba182-abogki587179908-4k`）：装机后主页闸门放行、
   绿钩亮起（kernelsu/ksufd 在 shell 域均 Live；App 域因 SELinux 读不到

@@ -84,9 +84,6 @@ class PrivilegeEngine(private val context: Context) {
                 writeAssetAtomic(scheme.moduleAsset(variant), ksuKo)
                 val ksufdKo = File(filesDir, "ksufd_variant.ko")
                 writeAssetAtomic(scheme.ksufdAsset(variant), ksufdKo)
-                scheme.ksudAsset(variant)?.let { name ->
-                    writeAssetAtomic(name, File(filesDir, "ksud_staging"))
-                }
                 LogBus.append("[*] 模块就绪：${scheme.moduleAsset(variant)} (${ksuKo.length()}B) + ${scheme.ksufdAsset(variant)} (${ksufdKo.length()}B)")
                 run143204(scheme, variant, libs, ksuKo, ksufdKo, filesDir, onStageChange)
             }
@@ -138,10 +135,6 @@ class PrivilegeEngine(private val context: Context) {
         if (!ShizukuShell.pushFile("/data/local/tmp/ksufd.ko", readAsset(ksufdAsset))) {
             LogBus.append("[-] 推送 ksufd 失败：$ksufdAsset → /data/local/tmp/ksufd.ko")
             return RunResult(false, EXIT_DEPLOY_FAILED, 1)
-        }
-        // 非 KernelSU 分支还需 ksud；推到 exploit 默认的 staging 路径。
-        scheme.ksudAsset(variant)?.let { name ->
-            ShizukuShell.pushFile("/data/local/tmp/ksud-staging", readAsset(name))
         }
         LogBus.append("[*] 部署完成：$exploitName + $moduleAsset + ksufd.ko")
 

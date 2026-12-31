@@ -67,6 +67,7 @@ class AppState {
         checkDeviceCompat(Build.DEVICE, System.getProperty("os.version") ?: ""),
     )
     var scheme by mutableStateOf(CveScheme.CVE_98260)
+    /** 管理器只有官方 KernelSU 一种；此处保留引擎需要的变体句柄。 */
     var variant by mutableStateOf(KsuManagerVariant.KERNELSU)
     var managerState by mutableStateOf(KsuManagerState.NOT_INSTALLED)
     var managerVersion by mutableStateOf<String?>(null)
@@ -103,7 +104,6 @@ class AppActions(
     val onCloseRun: () -> Unit,
     val onStart: () -> Unit,
     val onSelectScheme: (CveScheme) -> Unit,
-    val onSelectVariant: (KsuManagerVariant) -> Unit,
     val onClearLog: () -> Unit,
     val onCopyLog: () -> Unit,
     val onInstallManager: () -> Unit,

@@ -1,9 +1,11 @@
 package com.xring.o3.jailbreak.engine
 
 /**
- * KernelSU 系管理器分支。每个分支是独立的模块 .ko / ksufd .ko / ksud / 管理器 APK；
- * 偏移与符号表都不同（写错不会报错只会静默打偏），所以 exploit 二进制按分支各编一份
- * （98260 / 99491），143204 则共用一条链与影子表加载器、只换模块文件。
+ * 管理器只有官方 KernelSU 一种（SukiSU / KernelSU Next / 7kimisu / SukiSU Nova
+ * 已移除）。各方案的模块 .ko / ksufd .ko / 管理器 APK 仍各自独立；偏移与符号表
+ * 按官方模块标定，exploit 二进制各编一份（98260 / 99491 / 64560），143204 共用
+ * 一条链与影子表加载器、只换模块文件。用户可添加自定义 .ko 替换内置模块
+ * （见 engine/CustomModule.kt）。
  */
 enum class KsuManagerVariant(
     val key: String,
@@ -11,7 +13,6 @@ enum class KsuManagerVariant(
     val moduleAsset: String,
     val managerAsset: String,
     val ksufdAsset: String,
-    val ksudAsset: String?,
     val managerPackage: String,
     val managerVersion: String,
     val note: String,
@@ -22,53 +23,8 @@ enum class KsuManagerVariant(
         moduleAsset = "kernelsu-lhasa.ko",
         managerAsset = "kernelsu-manager.apk",
         ksufdAsset = "ksufd.ko",
-        ksudAsset = null,
         managerPackage = "me.weishu.kernelsu",
         managerVersion = "3.3.2",
         note = "官方版，兼容性最好",
-    ),
-    SUKISU(
-        key = "sukisu",
-        displayName = "SukiSU",
-        moduleAsset = "sukisu-lhasa.ko",
-        managerAsset = "sukisu-manager.apk",
-        ksufdAsset = "ksufd-sukisu.ko",
-        ksudAsset = "ksud-sukisu",
-        managerPackage = "com.sukisu.ultra",
-        managerVersion = "4.3.0",
-        note = "SukiSU 分支，功能最多",
-    ),
-    KSUNEXT(
-        key = "ksunext",
-        displayName = "KernelSU Next",
-        moduleAsset = "ksunext-lhasa.ko",
-        managerAsset = "ksunext-manager.apk",
-        ksufdAsset = "ksufd-ksunext.ko",
-        ksudAsset = "ksud-ksunext",
-        managerPackage = "com.rifsxd.ksunext",
-        managerVersion = "3.4.2",
-        note = "Next 分支，功能更多",
-    ),
-    SEVENK(
-        key = "7kimisu",
-        displayName = "7kimisu",
-        moduleAsset = "7kimisu-lhasa.ko",
-        managerAsset = "7kimisu-manager.apk",
-        ksufdAsset = "ksufd-7kimisu.ko",
-        ksudAsset = "ksud-7k",
-        managerPackage = "com.sevenk.core",
-        managerVersion = "2.30",
-        note = "含 adb_root / sulog 等自定义特性",
-    ),
-    NOVA(
-        key = "nova",
-        displayName = "SukiSU Nova",
-        moduleAsset = "nova-lhasa.ko",
-        managerAsset = "nova-manager.apk",
-        ksufdAsset = "ksufd-nova.ko",
-        ksudAsset = "ksud-nova",
-        managerPackage = "com.sukisu.nova",
-        managerVersion = "3.0.0",
-        note = "SukiSU 改名后的版本，带内置 Zygisk",
     ),
 }

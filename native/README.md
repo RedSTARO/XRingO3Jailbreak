@@ -17,29 +17,22 @@ NDK=/path/to/ndk sh native/build.sh     # 或显式指定
   aarch64 宿主亦可用）
 - 所有产物均为 **statically linked**（README 要求的 static 优先，全部成功，无动态回退）。
 
-## 产物清单（13 件，全部 ELF 64-bit ARM aarch64 executable / static）
+## 产物清单（6 件，全部 ELF 64-bit ARM aarch64 executable / static）
 
 | 产物 | 大小 (B) | 方案 |
 |---|---|---|
-| `xr98260-kernelsu` | 2316400 | CVE-2026-98260，KernelSU（默认分支，无分支宏） |
-| `xr98260-sukisu` | 2316400 | CVE-2026-98260，SukiSU（`-DKSU_BRANCH_SUKISU`） |
-| `xr98260-ksunext` | 2316400 | CVE-2026-98260，KernelSU Next（`-DKSU_BRANCH_KSUNEXT`） |
-| `xr98260-7kimisu` | 2316400 | CVE-2026-98260，7kimisu（`-DKSU_BRANCH_7KIMISU`） |
-| `xr98260-nova` | 2316400 | CVE-2026-98260，SukiSU Nova（`-DKSU_BRANCH_NOVA`） |
-| `xr99491-kernelsu` | 2169440 | CVE-2026-99491，KernelSU |
-| `xr99491-sukisu` | 2169440 | CVE-2026-99491，SukiSU |
-| `xr99491-ksunext` | 2169440 | CVE-2026-99491，KernelSU Next |
-| `xr99491-7kimisu` | 2169440 | CVE-2026-99491，7kimisu |
-| `xr99491-nova` | 2169440 | CVE-2026-99491，SukiSU Nova |
+| `xr98260-kernelsu` | 2321456 | CVE-2026-98260，官方 KernelSU |
+| `xr64560-kernelsu` | 2326344 | CVE-2026-64560，官方 KernelSU |
+| `xr99491-kernelsu` | 2174664 | CVE-2026-99491，官方 KernelSU |
 | `xr143204-umh` | 2321528 | CVE-2026-143204，UMH 链引擎（原 `libexploit_umh.so`） |
 | `xr143204-helper` | 2176368 | CVE-2026-143204，UMH root helper（源码 `lhasa_ksu_helper.c`） |
 | `xr143204-ksuloader` | 2170944 | CVE-2026-143204，影子表 KSU 加载器（原 `libksuloader.so`） |
 
-**99491 五分支不是同一二进制**：参考仓库 jniLibs 五件预编译 md5 互不相同
-（`8994cee0` / `543c112c` / `0185779d` / `fc0c51f7` / `c2d452c1`），变体差异全部经
-`-DKSU_DISPLAY_NAME` / `-DKSU_MODULE_PATH` 编译期传入（ksufd 路径五变体统一为
-`/data/local/tmp/ksufd.ko`，App 按变体换内容）。本地构建同样产出五个互不相同的
-二进制，故五份全产，未合并。
+管理器只有官方 KernelSU 一种（SukiSU / KernelSU Next / 7kimisu / SukiSU Nova 已移除），
+三个 CVE 方案各编一件 kernelsu 二进制。99491 的 `-DKSU_DISPLAY_NAME` /
+`-DKSU_MODULE_PATH` / `-DKSUFD_MODULE_PATH` 仍按上游 build_variants.py 传入官方值
+（ksufd 设备路径 `/data/local/tmp/ksufd.ko`，App 按方案换内容）。源码中残留的
+`KSU_BRANCH_*` 分支宏已收敛为官方 KernelSU 默认值，不再经 `-D` 激活。
 
 ## 构建命令（与 build.sh 一致，选项照抄各参考仓库）
 
@@ -47,30 +40,21 @@ NDK=/path/to/ndk sh native/build.sh     # 或显式指定
 
 ```bash
 CC=.../aarch64-linux-android35-clang
-# KernelSU（默认分支）
+# 官方 KernelSU（不能加 -lpthread，README 明确）
 $CC -O2 -static -DKSU_DEFUSE_DISPATCHER -DKSU_NO_ALIAS_PATCH -o xr98260-kernelsu src/98260/exploit-98260.c
-# 其余四分支各加一个宏（不能加 -lpthread，README 明确）
-$CC -O2 -static -DKSU_DEFUSE_DISPATCHER -DKSU_NO_ALIAS_PATCH -DKSU_BRANCH_SUKISU  -o xr98260-sukisu  src/98260/exploit-98260.c
-$CC -O2 -static -DKSU_DEFUSE_DISPATCHER -DKSU_NO_ALIAS_PATCH -DKSU_BRANCH_KSUNEXT -o xr98260-ksunext src/98260/exploit-98260.c
-$CC -O2 -static -DKSU_DEFUSE_DISPATCHER -DKSU_NO_ALIAS_PATCH -DKSU_BRANCH_7KIMISU -o xr98260-7kimisu src/98260/exploit-98260.c
-$CC -O2 -static -DKSU_DEFUSE_DISPATCHER -DKSU_NO_ALIAS_PATCH -DKSU_BRANCH_NOVA    -o xr98260-nova    src/98260/exploit-98260.c
 ```
 
-源码中还有第六分支 `KSU_BRANCH_BACKSLASHXX`（bsx.ko，靠 init_module 钩子工作），
-不在五个方案内，未构建。
+源码中曾有第六分支 `KSU_BRANCH_BACKSLASHXX`（bsx.ko，靠 init_module 钩子工作），
+已随分支移除一并清理。
 
 ### 99491（源：`src/99491/xr99491.c`，自包含）
 
 ```bash
-$CC -O2 -static -DKSU_DISPLAY_NAME='"KernelSU"'      -DKSU_MODULE_PATH='"/data/local/tmp/kernelsu-lhasa.ko"' -DKSUFD_MODULE_PATH='"/data/local/tmp/ksufd.ko"' -o xr99491-kernelsu src/99491/xr99491.c
-$CC -O2 -static -DKSU_DISPLAY_NAME='"SukiSU"'        -DKSU_MODULE_PATH='"/data/local/tmp/sukisu-lhasa.ko"'   -DKSUFD_MODULE_PATH='"/data/local/tmp/ksufd.ko"' -o xr99491-sukisu   src/99491/xr99491.c
-$CC -O2 -static -DKSU_DISPLAY_NAME='"KernelSU Next"' -DKSU_MODULE_PATH='"/data/local/tmp/ksunext-lhasa.ko"'  -DKSUFD_MODULE_PATH='"/data/local/tmp/ksufd.ko"' -o xr99491-ksunext  src/99491/xr99491.c
-$CC -O2 -static -DKSU_DISPLAY_NAME='"7kimisu"'       -DKSU_MODULE_PATH='"/data/local/tmp/7kimisu-lhasa.ko"'  -DKSUFD_MODULE_PATH='"/data/local/tmp/ksufd.ko"' -o xr99491-7kimisu  src/99491/xr99491.c
-$CC -O2 -static -DKSU_DISPLAY_NAME='"SukiSU Nova"'   -DKSU_MODULE_PATH='"/data/local/tmp/nova-lhasa.ko"'     -DKSUFD_MODULE_PATH='"/data/local/tmp/ksufd.ko"' -o xr99491-nova    src/99491/xr99491.c
+$CC -O2 -static -DKSU_DISPLAY_NAME='"KernelSU"' -DKSU_MODULE_PATH='"/data/local/tmp/kernelsu-lhasa.ko"' -DKSUFD_MODULE_PATH='"/data/local/tmp/ksufd.ko"' -o xr99491-kernelsu src/99491/xr99491.c
 ```
 
-（显示名/模块路径取自上游 `native/tools/build_variants.py` 的 VARIANTS 表；
-上游该脚本引用的 `p6_ksu.c` 即本仓库的 `xr99491.c`，README 构建节同。）
+（显示名/模块路径取自上游 `native/tools/build_variants.py` 的 VARIANTS 表中的
+KernelSU 一行；上游该脚本引用的 `p6_ksu.c` 即本仓库的 `xr99491.c`。）
 
 ### 143204（照抄上游 `native/appdomain_umh/build.sh`）
 
@@ -144,8 +128,8 @@ jniLibs 解压目录可执行，故随 APK 分发）。
 4. **运行身份**：99491 链须以 uid=2000（shell）启动，不能 `su -c` 代跑（KASLR
    泄漏靠 tracefs kprobe，root 建的探针 shell 打不开）；143204 链在 App 自身
    `untrusted_app` 域运行，无需 Shizuku/ADB。
-5. 资产已在 `native/assets/`（28 件）：5 方案模块 + 5 管理器 APK + 4 ksud +
-   3 套 ksufd + `uar_profile.json`。
+5. 资产已在 `native/assets/`（8 件）：官方 KernelSU 模块（2 件，98260/99491 与
+   143204 各一）+ 2 管理器 APK + 3 套 ksufd + `uar_profile.json`。
 
 ## 目录结构
 
@@ -159,7 +143,7 @@ native/
 │  ├─ 99491/         xr99491.c
 │  └─ 143204/        appdomain_umh/{uar_61821.c,race_61821.inc,profile.c,profile.h,lhasa_ksu_helper.c} + p3_ksu_loader.c
 ├─ out/arm64-v8a/    13 件产物（构建生成）
-└─ assets/           28 件 App 资产
+└─ assets/           8 件 App 资产
 ```
 
 内核模块（`ksufd.c`、`kernelsu-*.ko` 等）不在本目录构建：98260/99491 的 ksufd.ko

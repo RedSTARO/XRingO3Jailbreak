@@ -69,12 +69,6 @@ class MainActivity : ComponentActivity() {
                 refreshManagerState()
             }
         },
-        onSelectVariant = { variant ->
-            main.post {
-                app.variant = variant
-                refreshManagerState()
-            }
-        },
         onClearLog = { LogBus.clear() },
         onCopyLog = { copyLog() },
         onInstallManager = { installManager() },

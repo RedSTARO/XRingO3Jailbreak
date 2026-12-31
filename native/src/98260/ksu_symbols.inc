@@ -1,6 +1,7 @@
 /* O1/O3 6.18.21 GKI 的 UND 符号链接地址；运行时加 kernel_slide。
  * v1 对应 abogki538445360（OS4.0.0.14 及更早），v2 对应 abogki553682993（OS4.0.5.0 起），v3 对应 abogki587179908（lhasa OS4.0.100.3 起）。
- * 表里是四个 Root 方案导入符号的并集，两张表条目与顺序必须一致。 */
+ * 表里是 KernelSU 系模块导入符号的并集（官方 KernelSU 与历史分支），两张表
+ * 条目与顺序必须一致；自定义 .ko 的 UND 符号同样按名在此解析。 */
 struct ksu_symbol {
     const char *name;
     uint64_t link;

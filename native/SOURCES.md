@@ -18,7 +18,7 @@
 | 本仓库路径 | 原路径 | 说明 |
 |---|---|---|
 | `src/98260/exploit-98260.c` | `native/exploit-98260.c` | 主链；`#include "ksu_symbols.inc"`（L775）与 `#include "race_98260.inc"`（L1691），两者必须同目录 |
-| `src/98260/ksu_symbols.inc` | `native/ksu_symbols.inc` | UND 符号 → 内核链接地址表（263 条，五方案并集，按内核 build 分两表） |
+| `src/98260/ksu_symbols.inc` | `native/ksu_symbols.inc` | UND 符号 → 内核链接地址表（KernelSU 系模块并集，按内核 build 分两表；自定义 .ko 亦按名解析） |
 | `src/98260/race_98260.inc` | `native/race_98260.inc` | 98260 触发层，被 exploit 内联 include |
 
 ### 99491（← XRING-CVE-2026-99491 @ d794397，`native/`）
@@ -62,32 +62,25 @@
 
 ## 资产（native/assets/）
 
-### 主集（19 件，← 98260 仓库 `android/app/src/main/assets/`，99491 仓库除 ksufd* 外完全相同）
+### 主集（8 件，← 98260 仓库 `android/app/src/main/assets/`，99491 仓库除 ksufd* 外完全相同）
 
-5 个方案模块：`kernelsu-lhasa.ko`、`sukisu-lhasa.ko`、`ksunext-lhasa.ko`、
-`7kimisu-lhasa.ko`、`nova-lhasa.ko`；5 个管理器：`kernelsu-manager.apk`、
-`sukisu-manager.apk`、`ksunext-manager.apk`、`7kimisu-manager.apk`、`nova-manager.apk`；
-4 个 ksud：`ksud-7k`、`ksud-sukisu`、`ksud-ksunext`、`ksud-nova`；
-5 个 ksufd（98260 版）：`ksufd.ko`、`ksufd-sukisu.ko`、`ksufd-ksunext.ko`、
-`ksufd-7kimisu.ko`、`ksufd-nova.ko`。
+管理器只有官方 KernelSU 一种（SukiSU / KernelSU Next / 7kimisu / SukiSU Nova 已移除，
+其模块 .ko / manager.apk / ksud / ksufd 均已删）：模块 `kernelsu-lhasa.ko`、
+管理器 `kernelsu-manager.apk`、ksufd `ksufd.ko`（98260 版）；无 ksud（官方分支不需要）。
 
 ### 附加集（任务说明「两仓库资产相同」经 md5 核对后部分不成立，差异如下）
 
 | 文件 | 98260 | 99491 | 143204 | 处理 |
 |---|---|---|---|---|
-| `ksufd.ko`（kernelsu 变体） | `de4e96d7` | `516f2398` | `141b0e7c` | 三者互不相同：98260 版为主集 `ksufd.ko`；99491 版另存 `ksufd-99491.ko`；143204 版另存 `ksufd-143204.ko` |
-| `ksufd-sukisu.ko` | `88719a7e` | `be18ada7` | 无 | 主集 `ksufd-sukisu.ko`（98260）；另存 `ksufd-99491-sukisu.ko` |
-| `ksufd-ksunext.ko` | `d5a0fd52` | `5fe29cd7` | `5fe29cd7` | 主集（98260）；99491/143204 相同，另存 `ksufd-99491-ksunext.ko` |
-| `ksufd-7kimisu.ko` | `0e32d054` | `2ae4406f` | `2ae4406f` | 同上：`ksufd-99491-7kimisu.ko` |
-| `ksufd-nova.ko` | `ea5a92c4` | `fffb80a0` | `fffb80a0` | 同上：`ksufd-99491-nova.ko` |
+| `ksufd.ko`（kernelsu） | `de4e96d7` | `516f2398` | `141b0e7c` | 三者互不相同：98260 版为主集 `ksufd.ko`；99491 版另存 `ksufd-99491.ko`；143204 版另存 `ksufd-143204.ko` |
 | `kernelsu-lhasa.ko` | `e0d733c5` | `e0d733c5` | `68cf863f` | 主集（98260/99491 相同）；143204 独版另存 `kernelsu-lhasa-143204.ko` |
 | `kernelsu-manager.apk` | `c8d438ea` | `c8d438ea` | `b3ad06ba` | 主集；143204 独版另存 `kernelsu-manager-143204.apk` |
 | `uar_profile.json` | 无 | 无 | 有 | ← 143204 仓库 assets；`xr143204-umh` 运行时必需（默认读 `/data/local/tmp/uar_profile.json`，env `CVE143204_PROFILE` 可覆盖） |
 
-其余文件（sukisu/ksunext/7kimisu/nova 的 `-lhasa.ko` 与 manager.apk、4 个 ksud）
-在 98260 与 99491 间 md5 完全一致，143204 缺 sukisu 两件与全部 ksud。
-ksufd 各变体的差异源于两仓库 `ksufd.c` 本身不同（99491 版多
-`KSU_DISPATCHER_OFF/NR_OFF/BSS_TABLE_OFF/BSS_SIZE` 四个宏），**不能跨方案混用**。
+其余管理器变体的文件（sukisu/ksunext/7kimisu/nova 的 `-lhasa.ko`、manager.apk、
+4 个 ksud 与 8 个 ksufd 变体）已随管理器移除删除。ksufd 各方案的差异源于两仓库
+`ksufd.c` 本身不同（99491 版多 `KSU_DISPATCHER_OFF/NR_OFF/BSS_TABLE_OFF/BSS_SIZE`
+四个宏），**不能跨方案混用**。
 
 ## 预编译 jniLibs 对照（参考仓库出厂件 vs 本仓库构建）
 

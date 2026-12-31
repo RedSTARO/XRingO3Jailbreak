@@ -7,10 +7,6 @@
     <!-- Android 11+ 包可见性：不声明 queries，getPackageInfo 判管理器永远「未安装」。 -->
     <queries>
         <package android:name="me.weishu.kernelsu" />
-        <package android:name="com.sukisu.ultra" />
-        <package android:name="com.rifsxd.ksunext" />
-        <package android:name="com.sevenk.core" />
-        <package android:name="com.sukisu.nova" />
     </queries>
 
     <application
