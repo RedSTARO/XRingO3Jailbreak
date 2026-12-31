@@ -2208,10 +2208,16 @@ static int full_flush_sweep(void)
  * the Stage B/C race so the first slot does not pay the establish cost.
  * Inert unless BC_PREBUILD_GUARDS is set; ensure_flush_pool is idempotent.
  * Decoded from lhasa100 BC_PREBUILD fn 0x30398 (DONE/CANCEL/FAIL logs). */
+/* Upper bound for one BC_PREBUILD_GUARDS pool establishment.  The
+ * prebuild is abandoned (flush pool returned) if it runs past this budget
+ * or the run stops; the default is generous so a healthy establishment
+ * never trips it. */
+#define FULL_BC_PREBUILD_TIMEOUT_MS 10000U
+
 static int full_bc_prebuild(int q_cpu)
 {
 	int err;
-	uint64_t t0;
+	uint64_t t0, deadline;
 
 	if (!g_bc_prebuild_guards)
 		return 0;
@@ -2224,11 +2230,32 @@ static int full_bc_prebuild(int q_cpu)
 			(unsigned long long)((monotonic_ns() - t0) / 1000000ULL));
 		return 0;
 	}
+	/* lhasa100 BC_PREBUILD timeout: bound the establishment so a slow
+	 * pool build cannot eat the race window. */
+	deadline = deadline_after_ms(FULL_BC_PREBUILD_TIMEOUT_MS);
 	err = ensure_flush_pool(g_flush_wanted, q_cpu);
 	if (err != 0) {
 		fprintf(stderr, "BC_PREBUILD_FAIL stage=flush rc=%d guards=%u\n",
 			err, g_flush_wanted);
 		return err;
+	}
+	/* lhasa100 BC_PREBUILD_CANCEL (flush variant): the deadline elapsed or
+	 * the run stopped after the pool was built, so return the flush pool
+	 * (drain the armed guards back to the free lists) and abandon. */
+	if (stopping() || monotonic_ns() >= deadline) {
+		unsigned int armed = g_flush_armed;
+
+		if (g_flush_armed > 0U && g_flush_pool != NULL) {
+			(void)full_drain_guards(g_flush_pool,
+					       g_flush_live_start,
+					       g_flush_armed);
+			g_flush_armed = 0U;
+			g_flush_live_start = 0U;
+		}
+		fprintf(stderr, "BC_PREBUILD_CANCEL guards=%u flush=%u ms=%llu\n",
+			g_flush_wanted, armed,
+			(unsigned long long)((monotonic_ns() - t0) / 1000000ULL));
+		return 0;
 	}
 	fprintf(stderr, "BC_PREBUILD_DONE guards=%u flush=%u cpu=%d\n",
 		g_flush_wanted, g_flush_pool_count, q_cpu);
