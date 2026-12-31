@@ -4,9 +4,9 @@
 
 ## 项目概述
 
-**XRingO3Jailbreak** 是一个面向玄戒（Xring）O1/O3 家族的**原生 Android 临时 root 提权应用**。
+**XRingO3Jailbreak** 是一个面向玄戒（Xring）O3 家族（当前仅 lhasa）的**原生 Android 临时 root 提权应用**。
 
-- 目标设备：Xiaomi Pad 7S Pro 12.5 (violin) / Pad 7 Ultra (jinghu) / 15S Pro (dijun) 等玄戒 O1 家族，以及后续 Xring O3 机型。
+- 目标设备：Xiaomi 18 Fold (lhasa) · 玄戒 O3。
 - 内核：`6.18.21-android17-5-*`（Android 17 / SDK 37）。
 - 原理（来自 session-28ca9b33 对 lhasa100 的分析）：**运行时内核漏洞利用 + 热加载内核模块**，不是刷 boot 镜像、也不是 Magisk/KernelSU 常驻补丁，因此**重启即失效**（临时 root）。
 - 提权链 `P1 → P2 → P3`：

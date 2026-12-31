@@ -1,8 +1,8 @@
 # XRingO3Jailbreak
 
-面向玄戒（Xring）O1/O3 家族的**原生 Android 临时 root 提权应用**：运行时内核漏洞利用 + 热加载 KernelSU LKM，**重启即失效**，不刷 boot、不常驻补丁。
+面向玄戒（Xring）O3 家族（lhasa）的**原生 Android 临时 root 提权应用**：运行时内核漏洞利用 + 热加载 KernelSU LKM，**重启即失效**，不刷 boot、不常驻补丁。
 
-- 目标设备：Xiaomi Pad 7S Pro 12.5 (violin) / Pad 7 Ultra (jinghu) / 15S Pro (dijun) 等玄戒 O1 家族，以及后续 Xring O3 机型（代号补入 `engine/DeviceCompat.kt` 的 `EXTRA_O3_DEVICES`）。
+- 目标设备：Xiaomi 18 Fold (lhasa) · 玄戒 O3（O1 家族机型已移除；新机型代号补入 `engine/DeviceCompat.kt` 的 `SUPPORTED_DEVICES`）。
 - 目标内核：`6.18.21-android17-5-*`（Android 17 / SDK 37）。
 - 执行模型：**纯 app 域**——App 自身 `untrusted_app` 域内用 `ProcessBuilder` 直接启动 native helper，无 Shizuku、无 ADB。
 - UI：[compose-miuix-ui/miuix](https://github.com/compose-miuix-ui/miuix)（`top.yukonga.miuix.kmp:miuix-ui` 0.9.5-rc07），全页面统一 **KernelSU 管理器风格**（主页绿钩等，见 `AGENTS.md`）。

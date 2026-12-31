@@ -32,7 +32,7 @@ NDK=/path/to/ndk sh native/build.sh     # 或显式指定
 | `xr99491-7kimisu` | 2169440 | CVE-2026-99491，7kimisu |
 | `xr99491-nova` | 2169440 | CVE-2026-99491，SukiSU Nova |
 | `xr143204-umh` | 2321528 | CVE-2026-143204，UMH 链引擎（原 `libexploit_umh.so`） |
-| `xr143204-helper` | 2176368 | CVE-2026-143204，UMH root helper（原 `libviolinhelper.so`） |
+| `xr143204-helper` | 2176368 | CVE-2026-143204，UMH root helper（源码 `lhasa_ksu_helper.c`） |
 | `xr143204-ksuloader` | 2170944 | CVE-2026-143204，影子表 KSU 加载器（原 `libksuloader.so`） |
 
 **99491 五分支不是同一二进制**：参考仓库 jniLibs 五件预编译 md5 互不相同
@@ -62,11 +62,11 @@ $CC -O2 -static -DKSU_DEFUSE_DISPATCHER -DKSU_NO_ALIAS_PATCH -DKSU_BRANCH_NOVA  
 ### 99491（源：`src/99491/xr99491.c`，自包含）
 
 ```bash
-$CC -O2 -static -DKSU_DISPLAY_NAME='"KernelSU"'      -DKSU_MODULE_PATH='"/data/local/tmp/kernelsu-violin.ko"' -DKSUFD_MODULE_PATH='"/data/local/tmp/ksufd.ko"' -o xr99491-kernelsu src/99491/xr99491.c
-$CC -O2 -static -DKSU_DISPLAY_NAME='"SukiSU"'        -DKSU_MODULE_PATH='"/data/local/tmp/sukisu-violin.ko"'   -DKSUFD_MODULE_PATH='"/data/local/tmp/ksufd.ko"' -o xr99491-sukisu   src/99491/xr99491.c
-$CC -O2 -static -DKSU_DISPLAY_NAME='"KernelSU Next"' -DKSU_MODULE_PATH='"/data/local/tmp/ksunext-violin.ko"'  -DKSUFD_MODULE_PATH='"/data/local/tmp/ksufd.ko"' -o xr99491-ksunext  src/99491/xr99491.c
-$CC -O2 -static -DKSU_DISPLAY_NAME='"7kimisu"'       -DKSU_MODULE_PATH='"/data/local/tmp/7kimisu-violin.ko"'  -DKSUFD_MODULE_PATH='"/data/local/tmp/ksufd.ko"' -o xr99491-7kimisu  src/99491/xr99491.c
-$CC -O2 -static -DKSU_DISPLAY_NAME='"SukiSU Nova"'   -DKSU_MODULE_PATH='"/data/local/tmp/nova-violin.ko"'     -DKSUFD_MODULE_PATH='"/data/local/tmp/ksufd.ko"' -o xr99491-nova    src/99491/xr99491.c
+$CC -O2 -static -DKSU_DISPLAY_NAME='"KernelSU"'      -DKSU_MODULE_PATH='"/data/local/tmp/kernelsu-lhasa.ko"' -DKSUFD_MODULE_PATH='"/data/local/tmp/ksufd.ko"' -o xr99491-kernelsu src/99491/xr99491.c
+$CC -O2 -static -DKSU_DISPLAY_NAME='"SukiSU"'        -DKSU_MODULE_PATH='"/data/local/tmp/sukisu-lhasa.ko"'   -DKSUFD_MODULE_PATH='"/data/local/tmp/ksufd.ko"' -o xr99491-sukisu   src/99491/xr99491.c
+$CC -O2 -static -DKSU_DISPLAY_NAME='"KernelSU Next"' -DKSU_MODULE_PATH='"/data/local/tmp/ksunext-lhasa.ko"'  -DKSUFD_MODULE_PATH='"/data/local/tmp/ksufd.ko"' -o xr99491-ksunext  src/99491/xr99491.c
+$CC -O2 -static -DKSU_DISPLAY_NAME='"7kimisu"'       -DKSU_MODULE_PATH='"/data/local/tmp/7kimisu-lhasa.ko"'  -DKSUFD_MODULE_PATH='"/data/local/tmp/ksufd.ko"' -o xr99491-7kimisu  src/99491/xr99491.c
+$CC -O2 -static -DKSU_DISPLAY_NAME='"SukiSU Nova"'   -DKSU_MODULE_PATH='"/data/local/tmp/nova-lhasa.ko"'     -DKSUFD_MODULE_PATH='"/data/local/tmp/ksufd.ko"' -o xr99491-nova    src/99491/xr99491.c
 ```
 
 （显示名/模块路径取自上游 `native/tools/build_variants.py` 的 VARIANTS 表；
@@ -79,7 +79,7 @@ $CC -O2 -DPHONE_SAFE -static -Wall -Wno-unused-parameter -Wno-sign-compare \
     -Wno-unused-function -Wno-unused-variable -Wno-unused-const-variable \
     -Wno-unused-but-set-variable -pthread \
     -o xr143204-umh src/143204/appdomain_umh/uar_61821.c src/143204/appdomain_umh/profile.c
-$CC -O2 -DPHONE_SAFE -static -Wall -o xr143204-helper src/143204/appdomain_umh/violin_ksu_helper.c
+$CC -O2 -DPHONE_SAFE -static -Wall -o xr143204-helper src/143204/appdomain_umh/lhasa_ksu_helper.c
 $CC -O2 -static -Wall -Wno-unused-function -o xr143204-ksuloader src/143204/p3_ksu_loader.c
 ```
 
@@ -105,7 +105,7 @@ for Android 35, built by NDK r29 (14206865), with debug_info, not stripped
 |---|---|---|
 | `xr98260-kernelsu` | 无参 / `--run`（主机与 adb 设备端） | `ENTRY_GATE` + usage；`--run` 打印 `TARGET_PROFILE_GATE_FAIL fingerprint=...`，exit 2（内核不符门禁）。设备端 fingerprint=`Xiaomi/shennong/...:17/...OS4.0.2.0.XNBCNXM` |
 | `xr99491-kernelsu` | `--run`（主机） | `PHASE START` → uid 打印 → `挂 slide 探针失败`（uid=1000 无 tracefs kprobe 权限，预期）→ `KSU_STATE FAIL`，exit 1 |
-| `xr143204-umh` | `--check --profile uar_profile.json`（主机） | `PROFILE_RUNTIME_FAILED profile release 6.18.21-android17-5-g284297031c53-abogki553682993-4k does not match running 6.1.157-android14-11-...`，exit 1 —— profile 运行时校验生效 |
+| `xr143204-umh` | `--check --profile uar_profile.json`（主机） | `PROFILE_RUNTIME_FAILED profile release 6.18.21-android17-5-gc3cd730ba182-abogki587179908-4k does not match running 6.1.157-android14-11-...`，exit 1 —— profile 运行时校验生效 |
 | `xr143204-helper` | marker 路径参数（主机） | 跑完全流程：`KSU_HELPER_START` → `MODULE_LIVE_BEFORE=1 kernelsu ... Live` → `ROOT_KEEPER=held` → `SLIDE_READ_FAIL` → `RESULT=KSU_NOT_LIVE` → `KSU_HELPER_DONE`，exit 1（主机无 UMH/slide 前置，预期）。注意其日志写 marker 文件（mmap），stdout 被重定向 /dev/null |
 | `xr143204-ksuloader` | 无参（主机与 adb 设备端） | `usage: <bin> <slide_hex> [ksu.ko] [ksufd.ko]`，exit 2 |
 
@@ -134,7 +134,7 @@ jniLibs 解压目录可执行，故随 APK 分发）。
 注意事项：
 
 1. **143204 三件套的目录约定**：`xr143204-helper` 启动后按自身所在目录找
-   `libksuloader.so`，并按 marker 路径同目录找 `kernelsu-violin.ko` / `ksufd.ko`。
+   `libksuloader.so`，并按 marker 路径同目录找 `kernelsu-lhasa.ko` / `ksufd.ko`。
    App 须把 helper、loader（原名 `libksuloader.so`）放同一可执行目录，并把当轮
    变体的 `.ko` 投到 marker 同目录。
 2. **`uar_profile.json` 必需**：`xr143204-umh` 运行时读 `/data/local/tmp/uar_profile.json`
@@ -157,7 +157,7 @@ native/
 ├─ src/
 │  ├─ 98260/         exploit-98260.c + ksu_symbols.inc + race_98260.inc
 │  ├─ 99491/         xr99491.c
-│  └─ 143204/        appdomain_umh/{uar_61821.c,race_61821.inc,profile.c,profile.h,violin_ksu_helper.c} + p3_ksu_loader.c
+│  └─ 143204/        appdomain_umh/{uar_61821.c,race_61821.inc,profile.c,profile.h,lhasa_ksu_helper.c} + p3_ksu_loader.c
 ├─ out/arm64-v8a/    13 件产物（构建生成）
 └─ assets/           28 件 App 资产
 ```

@@ -35,7 +35,7 @@
 | `src/143204/appdomain_umh/race_61821.inc` | `native/appdomain_umh/race_61821.inc` | 竞态层，被 uar_61821.c 内联 include |
 | `src/143204/appdomain_umh/profile.c` | `native/appdomain_umh/profile.c` | 运行时 profile JSON 加载器 |
 | `src/143204/appdomain_umh/profile.h` | `native/appdomain_umh/profile.h` | profile 结构体与默认路径 `/data/local/tmp/uar_profile.json` |
-| `src/143204/appdomain_umh/violin_ksu_helper.c` | `native/appdomain_umh/violin_ksu_helper.c` | UMH root helper（自包含） |
+| `src/143204/appdomain_umh/lhasa_ksu_helper.c` | `native/appdomain_umh/lhasa_ksu_helper.c` | UMH root helper（自包含） |
 | `src/143204/p3_ksu_loader.c` | `native/p3_ksu_loader.c` | 影子表 KSU 加载器（`#define main p6_ksu_original_main` 后 L1790 `#undef main` + 真 main；自包含） |
 
 许可边界：`appdomain_umh/` 五个文件按 **GPL-2.0-only**（该目录自带 LICENSE/NOTICE）；
@@ -46,7 +46,7 @@
 | 产物 | 源文件 |
 |---|---|
 | `libexploit_umh.so`（本仓库 `xr143204-umh`） | `appdomain_umh/uar_61821.c` + `appdomain_umh/profile.c`（profile.h / race_61821.inc 经 include） |
-| `libviolinhelper.so`（本仓库 `xr143204-helper`） | `appdomain_umh/violin_ksu_helper.c` |
+| `xr143204-helper` | `appdomain_umh/lhasa_ksu_helper.c` |
 | `libksuloader.so`（本仓库 `xr143204-ksuloader`） | `p3_ksu_loader.c` |
 
 依据：上游 `native/appdomain_umh/build.sh`（README「构建」节只给了这一条命令
@@ -64,8 +64,8 @@
 
 ### 主集（19 件，← 98260 仓库 `android/app/src/main/assets/`，99491 仓库除 ksufd* 外完全相同）
 
-5 个方案模块：`kernelsu-violin.ko`、`sukisu-violin.ko`、`ksunext-violin.ko`、
-`7kimisu-violin.ko`、`nova-violin.ko`；5 个管理器：`kernelsu-manager.apk`、
+5 个方案模块：`kernelsu-lhasa.ko`、`sukisu-lhasa.ko`、`ksunext-lhasa.ko`、
+`7kimisu-lhasa.ko`、`nova-lhasa.ko`；5 个管理器：`kernelsu-manager.apk`、
 `sukisu-manager.apk`、`ksunext-manager.apk`、`7kimisu-manager.apk`、`nova-manager.apk`；
 4 个 ksud：`ksud-7k`、`ksud-sukisu`、`ksud-ksunext`、`ksud-nova`；
 5 个 ksufd（98260 版）：`ksufd.ko`、`ksufd-sukisu.ko`、`ksufd-ksunext.ko`、
@@ -80,11 +80,11 @@
 | `ksufd-ksunext.ko` | `d5a0fd52` | `5fe29cd7` | `5fe29cd7` | 主集（98260）；99491/143204 相同，另存 `ksufd-99491-ksunext.ko` |
 | `ksufd-7kimisu.ko` | `0e32d054` | `2ae4406f` | `2ae4406f` | 同上：`ksufd-99491-7kimisu.ko` |
 | `ksufd-nova.ko` | `ea5a92c4` | `fffb80a0` | `fffb80a0` | 同上：`ksufd-99491-nova.ko` |
-| `kernelsu-violin.ko` | `e0d733c5` | `e0d733c5` | `68cf863f` | 主集（98260/99491 相同）；143204 独版另存 `kernelsu-violin-143204.ko` |
+| `kernelsu-lhasa.ko` | `e0d733c5` | `e0d733c5` | `68cf863f` | 主集（98260/99491 相同）；143204 独版另存 `kernelsu-lhasa-143204.ko` |
 | `kernelsu-manager.apk` | `c8d438ea` | `c8d438ea` | `b3ad06ba` | 主集；143204 独版另存 `kernelsu-manager-143204.apk` |
 | `uar_profile.json` | 无 | 无 | 有 | ← 143204 仓库 assets；`xr143204-umh` 运行时必需（默认读 `/data/local/tmp/uar_profile.json`，env `CVE143204_PROFILE` 可覆盖） |
 
-其余文件（sukisu/ksunext/7kimisu/nova 的 `-violin.ko` 与 manager.apk、4 个 ksud）
+其余文件（sukisu/ksunext/7kimisu/nova 的 `-lhasa.ko` 与 manager.apk、4 个 ksud）
 在 98260 与 99491 间 md5 完全一致，143204 缺 sukisu 两件与全部 ksud。
 ksufd 各变体的差异源于两仓库 `ksufd.c` 本身不同（99491 版多
 `KSU_DISPATCHER_OFF/NR_OFF/BSS_TABLE_OFF/BSS_SIZE` 四个宏），**不能跨方案混用**。
