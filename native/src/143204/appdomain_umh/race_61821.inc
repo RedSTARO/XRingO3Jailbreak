@@ -4696,6 +4696,392 @@ static void decoy_reuse_return(struct decoy_set *in)
 		decoy_init(in);
 }
 
+/* ---- lhasa100 DECOY_BG background prepare/arm ----
+ * The upstream lhasa100 build prepares and arms the decoy pool on a
+ * background thread so the pair build overlaps the guard/flush setup,
+ * then the main thread waits (DECOY_BG_WAIT) and adopts the pool
+ * (DECOY_BG_KEEP) or aborts it (DECOY_BG_ABORT).  Everything here is
+ * additive: with DECOY_BG unset the caller keeps the synchronous
+ * decoy_reuse_acquire/decoy_arm_l path unchanged. */
+
+static bool decoy_env_flag(const char *name)
+{
+	const char *e = getenv(name);
+
+	return e != NULL && e[0] != '\0';
+}
+
+static unsigned int decoy_env_cap(const char *name, unsigned int def,
+				 unsigned int cap)
+{
+	const char *e = getenv(name);
+	unsigned long v;
+
+	if (e == NULL || e[0] == '\0')
+		return def;
+	v = strtoul(e, NULL, 0);
+	if (v > (unsigned long)cap)
+		v = (unsigned long)cap;
+	return (unsigned int)v;
+}
+
+static bool decoy_bg_enabled(void)
+{
+	return decoy_env_flag("DECOY_BG");
+}
+
+/* Mirror decoy_prepare's DECOY_PAIRS/DECOY_PER_CPU resolution so the
+ * DECOY_BG_START marker can report the wanted count before the worker
+ * has run decoy_init_cpus. */
+static unsigned int decoy_wanted_pairs(void)
+{
+	cpu_set_t allowed;
+	unsigned int ncpu = 0;
+	unsigned int want = DECOY_PAIRS_DEFAULT;
+	unsigned int per_cpu = DECOY_PER_CPU_DEFAULT;
+	const char *e;
+	int c;
+
+	if (g_decoy_allowed_cpus_valid) {
+		for (c = 0; c < CPU_SETSIZE; c++)
+			if (CPU_ISSET(c, &g_decoy_allowed_cpus))
+				ncpu++;
+	} else if (sched_getaffinity(0, sizeof(allowed), &allowed) == 0) {
+		for (c = 0; c < CPU_SETSIZE; c++)
+			if (CPU_ISSET(c, &allowed))
+				ncpu++;
+	}
+	if (ncpu == 0)
+		ncpu = 1;
+	e = getenv("DECOY_PAIRS");
+	if (e != NULL && e[0] != '\0') {
+		unsigned long v = strtoul(e, NULL, 0);
+
+		if (v >= 1UL && v <= DECOY_MAX_PAIRS)
+			want = (unsigned int)v;
+	}
+	e = getenv("DECOY_PER_CPU");
+	if (e != NULL && e[0] != '\0') {
+		unsigned long v = strtoul(e, NULL, 0);
+
+		if (v >= 1UL && v <= 1024UL) {
+			per_cpu = (unsigned int)v;
+			want = per_cpu * ncpu;
+		}
+	}
+	if (want > DECOY_MAX_PAIRS)
+		want = DECOY_MAX_PAIRS;
+	return want;
+}
+
+struct decoy_bg {
+	struct decoy_set set;
+	struct decoy_set *out;
+	const struct sock_filter *filter;
+	int exclude_cpu;
+	int host_cpu;
+	unsigned int slot;
+	unsigned int want;
+	pthread_t thread;
+	bool started;
+	bool joined;
+	atomic_uint state;
+	atomic_uint built;
+	atomic_uint armed;
+	atomic_uint cancel;
+};
+
+static void decoy_bg_join(struct decoy_bg *bg)
+{
+	if (bg->started && !bg->joined) {
+		(void)pthread_join(bg->thread, NULL);
+		bg->joined = true;
+	}
+}
+
+/* Background worker: build the decoy pool then arm the L side — the same
+ * two phases the main thread used to run inline — pinned off q_cpu so the
+ * D/L allocations stay off the race CPU while the guard/flush setup runs. */
+static void *decoy_bg_worker(void *opaque)
+{
+	struct decoy_bg *bg = opaque;
+	unsigned int built;
+	unsigned int armed;
+
+	if (bg->host_cpu >= 0)
+		(void)pin_current_thread(bg->host_cpu);
+	if (decoy_env_flag("DECOY_PREBUILD_EARLY"))
+		fprintf(stderr, "DECOY_PREBUILD_EARLY slot=%u cpu=%d\n",
+			bg->slot, sched_getcpu());
+	if (decoy_env_flag("DECOY_PREBUILD_BG"))
+		fprintf(stderr, "DECOY_PREBUILD_BG slot=%u exclude=%d cpu=%d\n",
+			bg->slot, bg->exclude_cpu, sched_getcpu());
+	built = decoy_prepare(&bg->set, bg->filter, bg->exclude_cpu);
+	atomic_store_explicit(&bg->built, built, memory_order_release);
+	fprintf(stderr, "DECOY_PREBUILD slot=%u bg pairs=%u cpu=%d\n",
+		bg->slot, built, sched_getcpu());
+	if (atomic_load_explicit(&bg->cancel, memory_order_relaxed) != 0U) {
+		atomic_store_explicit(&bg->state, 2U, memory_order_release);
+		return NULL;
+	}
+	if (decoy_env_flag("DECOY_ARM_PARALLEL"))
+		fprintf(stderr, "DECOY_ARM_PARALLEL slot=%u pairs=%u cpu=%d\n",
+			bg->slot, built, sched_getcpu());
+	armed = decoy_arm_l(&bg->set, bg->exclude_cpu);
+	atomic_store_explicit(&bg->armed, armed, memory_order_release);
+	if (decoy_env_flag("DECOY_PREBUILD_ARM"))
+		fprintf(stderr, "DECOY_PREBUILD_ARM slot=%u armed=%u/%u cpu=%d\n",
+			bg->slot, armed, built, sched_getcpu());
+	if (decoy_env_flag("DECOY_FILTER_CFG"))
+		fprintf(stderr, "DECOY_FILTER_CFG listener=bg slot=%u cpu=%d\n",
+			bg->slot, sched_getcpu());
+	if (built == 0U) {
+		fprintf(stderr, "DECOY_BG_FAIL slot=%u pairs=%u want=%u\n",
+			bg->slot, built, bg->want);
+		atomic_store_explicit(&bg->state, 2U, memory_order_release);
+	} else if (armed < built) {
+		fprintf(stderr, "DECOY_BG_ARM_FAIL slot=%u ds=%u/%u cancel=%d\n",
+			bg->slot, armed, built,
+			atomic_load_explicit(&bg->cancel,
+					     memory_order_relaxed) != 0U);
+		atomic_store_explicit(&bg->state, 2U, memory_order_release);
+	} else {
+		fprintf(stderr, "DECOY_BG_DONE slot=%u pairs=%u armed=%d cpu=%d\n",
+			bg->slot, built, (int)armed, sched_getcpu());
+		atomic_store_explicit(&bg->state, 1U, memory_order_release);
+	}
+	return NULL;
+}
+
+static int decoy_bg_start(struct decoy_bg *bg, struct decoy_set *out,
+			  const struct sock_filter *filter, int exclude_cpu,
+			  int host_cpu, unsigned int slot)
+{
+	memset(bg, 0, sizeof(*bg));
+	bg->out = out;
+	bg->filter = filter;
+	bg->exclude_cpu = exclude_cpu;
+	bg->host_cpu = host_cpu;
+	bg->slot = slot;
+	bg->want = decoy_wanted_pairs();
+	atomic_init(&bg->state, 0U);
+	atomic_init(&bg->built, 0U);
+	atomic_init(&bg->armed, 0U);
+	atomic_init(&bg->cancel, 0U);
+	decoy_init(&bg->set);
+	if (host_cpu < 0) {
+		fprintf(stderr, "DECOY_BG_ABORT reason=no_safe_cpu cpu=%d\n",
+			sched_getcpu());
+		return -1;
+	}
+	if (decoy_env_flag("DECOY_FILTER_LISTENER"))
+		fprintf(stderr, "DECOY_FILTER_LISTENER slot=%u\n", slot);
+	if (pthread_create(&bg->thread, NULL, decoy_bg_worker, bg) != 0) {
+		fprintf(stderr,
+			"DECOY_BG_ABORT reason=spawn_failed at=slot%u released=0\n",
+			slot);
+		return -1;
+	}
+	bg->started = true;
+	fprintf(stderr, "DECOY_BG_START want=%u at=slot%u arm=%d q_cpu=%d\n",
+		bg->want, slot, 1, exclude_cpu);
+	return 0;
+}
+
+/* Wait for the background prepare/arm to settle.  min_ms is a settle
+ * floor honoured even on an early done, ooo_ms the overall ceiling
+ * (DECOY_PHASE2_TIMEOUT_MS feeds it) and stall_ms the no-progress
+ * timeout.  Returns 1 done, 2 failed, -1 timeout/interrupt. */
+static int decoy_bg_wait(struct decoy_bg *bg, unsigned int min_ms,
+			 unsigned int ooo_ms, unsigned int stall_ms)
+{
+	uint64_t start = monotonic_ns();
+	uint64_t deadline;
+	uint64_t last_progress = start;
+	unsigned int last_built = 0;
+	unsigned int last_armed = 0;
+	uint64_t now;
+	int state;
+
+	deadline = deadline_after_ms(ooo_ms);
+	fprintf(stderr,
+		"DECOY_BG_WAIT ms=%llu keep=%d ready=%u built=%u armed=%u why=slot%u\n",
+		(unsigned long long)((deadline - start + 999999ULL) / 1000000ULL),
+		1,
+		atomic_load_explicit(&bg->armed, memory_order_relaxed),
+		atomic_load_explicit(&bg->built, memory_order_relaxed),
+		atomic_load_explicit(&bg->armed, memory_order_relaxed),
+		bg->slot);
+	for (;;) {
+		state = atomic_load_explicit(&bg->state, memory_order_acquire);
+		now = monotonic_ns();
+		if (state == 1U) {
+			/* Done: honour the settle floor, then adopt. */
+			if (now - start >= (uint64_t)min_ms * UINT64_C(1000000))
+				return 1;
+		} else if (state == 2U) {
+			return 2;
+		} else {
+			/* Still running: watch built/armed for progress and
+			 * give up when they stall or the ceiling passes. */
+			unsigned int b = atomic_load_explicit(&bg->built,
+							  memory_order_relaxed);
+			unsigned int a = atomic_load_explicit(&bg->armed,
+							  memory_order_relaxed);
+
+			if (b != last_built || a != last_armed) {
+				last_built = b;
+				last_armed = a;
+				last_progress = now;
+			}
+			if (now - last_progress >=
+			    (uint64_t)stall_ms * UINT64_C(1000000))
+				return -1;
+		}
+		if (stopping() || now >= deadline)
+			return -1;
+		usleep(1000);
+	}
+}
+
+/* Adopt the finished background pool into the caller's set.  Returns the
+ * kept pair count, or 0 (DECOY_BG_KEEP_MISS) when the worker failed. */
+static unsigned int decoy_bg_keep(struct decoy_bg *bg, const char *reason)
+{
+	unsigned int kept;
+
+	decoy_bg_join(bg);
+	if (atomic_load_explicit(&bg->state, memory_order_acquire) != 1U) {
+		fprintf(stderr,
+			"DECOY_BG_KEEP_MISS slot=%u reason=%s built=%u armed=%u\n",
+			bg->slot, reason,
+			atomic_load_explicit(&bg->built, memory_order_relaxed),
+			atomic_load_explicit(&bg->armed, memory_order_relaxed));
+		return 0;
+	}
+	if (bg->out != NULL) {
+		*bg->out = bg->set;
+		decoy_init(&bg->set);
+	}
+	kept = (bg->out != NULL) ? bg->out->count : 0;
+	fprintf(stderr, "DECOY_BG_KEEP reason=%s kept=%u\n", reason, kept);
+	return kept;
+}
+
+/* Read the OOO state of every armed pair off the race CPU; reports
+ * DECOY_VERIFY_PARALLEL.  Advisory only — the caller ignores the count. */
+static unsigned int decoy_verify_parallel(struct decoy_bg *bg)
+{
+	unsigned int ok = 0;
+	unsigned int i;
+
+	if (bg->out == NULL || bg->out->pairs == NULL)
+		return 0;
+	for (i = 0; i < bg->out->count; i++) {
+		unsigned int ooo = 0;
+
+		if (bg->out->failed != NULL && bg->out->failed[i])
+			continue;
+		if (bg->out->pairs[i].rx >= 0 &&
+		    read_ooo_packets(bg->out->pairs[i].rx, &ooo) == 0)
+			ok++;
+	}
+	fprintf(stderr, "DECOY_VERIFY_PARALLEL slot=%u ok=%u/%u\n",
+		bg->slot, ok, bg->out->count);
+	return ok;
+}
+
+struct decoy_dispose_arg {
+	struct decoy_set *d;
+	unsigned int first;
+	unsigned int last;
+};
+
+static void *decoy_dispose_worker(void *opaque)
+{
+	struct decoy_dispose_arg *arg = opaque;
+	struct linger abortive = { .l_onoff = 1, .l_linger = 0 };
+	unsigned int i;
+
+	for (i = arg->first; i < arg->last; i++) {
+		if (arg->d->pairs[i].tx >= 0) {
+			(void)setsockopt(arg->d->pairs[i].tx, SOL_SOCKET,
+					 SO_LINGER, &abortive, sizeof(abortive));
+			(void)close(arg->d->pairs[i].tx);
+		}
+		if (arg->d->pairs[i].rx >= 0) {
+			(void)setsockopt(arg->d->pairs[i].rx, SOL_SOCKET,
+					 SO_LINGER, &abortive, sizeof(abortive));
+			(void)close(arg->d->pairs[i].rx);
+		}
+		arg->d->pairs[i].tx = -1;
+		arg->d->pairs[i].rx = -1;
+	}
+	return NULL;
+}
+
+/* DECOY_DISPOSE_THREADS: close a pool's pairs across several threads so
+ * an abort does not serialise ~8192 abortive closes on one CPU. */
+static void decoy_dispose_parallel(struct decoy_set *d, unsigned int nthreads)
+{
+	struct decoy_dispose_arg args[DECOY_MAX_CPUS];
+	pthread_t threads[DECOY_MAX_CPUS];
+	unsigned int i;
+	unsigned int n = 0;
+	unsigned int chunk;
+
+	if (d == NULL || d->pairs == NULL || d->count == 0)
+		return;
+	if (nthreads > d->count)
+		nthreads = d->count;
+	if (nthreads <= 1U) {
+		decoy_discard(d);
+		return;
+	}
+	chunk = (d->count + nthreads - 1U) / nthreads;
+	for (i = 0; i < nthreads; i++) {
+		unsigned int first = i * chunk;
+		unsigned int last = first + chunk;
+
+		if (first >= d->count)
+			break;
+		if (last > d->count)
+			last = d->count;
+		args[n].d = d;
+		args[n].first = first;
+		args[n].last = last;
+		if (pthread_create(&threads[n], NULL, decoy_dispose_worker,
+				 &args[n]) == 0) {
+			n++;
+		} else {
+			decoy_dispose_worker(&args[n]);
+		}
+	}
+	for (i = 0; i < n; i++)
+		(void)pthread_join(threads[i], NULL);
+	decoy_free_arrays(d);
+	d->count = 0;
+}
+
+/* Cancel, join and release the background pool.  DECOY_BG_ABORT reason=%s
+ * released=%u; the parallel close honours DECOY_DISPOSE_THREADS. */
+static void decoy_bg_abort(struct decoy_bg *bg, const char *reason)
+{
+	unsigned int released = 0;
+	unsigned int nthreads;
+
+	atomic_store_explicit(&bg->cancel, 1U, memory_order_release);
+	decoy_bg_join(bg);
+	if (bg->set.pairs != NULL) {
+		released = bg->set.count;
+		nthreads = decoy_env_cap("DECOY_DISPOSE_THREADS", 1U,
+					DECOY_MAX_CPUS);
+		decoy_dispose_parallel(&bg->set, nthreads);
+	}
+	fprintf(stderr, "DECOY_BG_ABORT reason=%s released=%u\n", reason,
+		released);
+}
+
 struct full_socket_pair {
 	int tx;
 	int rx;
