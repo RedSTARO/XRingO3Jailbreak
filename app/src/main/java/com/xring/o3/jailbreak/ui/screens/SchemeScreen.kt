@@ -17,12 +17,13 @@ import com.xring.o3.jailbreak.engine.CveScheme
 import com.xring.o3.jailbreak.ui.AppActions
 import com.xring.o3.jailbreak.ui.AppState
 import com.xring.o3.jailbreak.ui.components.CveSchemeCard
+import com.xring.o3.jailbreak.ui.components.ModuleCard
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** 方案页：三个 CVE 方案选择 + 提权入口（管理器固定为官方 KernelSU）。 */
+/** 方案页：三个 CVE 方案选择 + 内核模块选择（官方 KernelSU / 自定义 .ko）+ 提权入口。 */
 @Composable
 fun SchemeScreen(app: AppState, actions: AppActions) {
     LazyColumn(
@@ -50,6 +51,31 @@ fun SchemeScreen(app: AppState, actions: AppActions) {
                 onSelect = { actions.onSelectScheme(scheme) },
                 disabled = fixed,
                 disabledNote = if (fixed) "该内核版本已修复此漏洞，方案禁用" else null,
+            )
+        }
+        item {
+            Text(
+                text = "内核模块 · ${app.scheme.managerNote}",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MiuixTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+        item {
+            ModuleCard(
+                customModuleName = app.customModuleName,
+                builtinLabel = app.scheme.moduleAsset(app.variant),
+                onPick = actions.onPickCustomModule,
+                onClear = actions.onClearCustomModule,
+            )
+        }
+        item {
+            Text(
+                text = "自定义 .ko 在 P3 阶段替换内置模块加载；ksufd 影子表与管理器 APK 仍为内置。" +
+                    "模块名需以 kernelsu 开头，建议为官方 KernelSU 同源构建。",
+                fontSize = 12.sp,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
         }
         item {

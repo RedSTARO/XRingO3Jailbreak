@@ -14,10 +14,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xring.o3.jailbreak.engine.CveScheme
 import com.xring.o3.jailbreak.ui.theme.xringStatusColors
+import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.RadioButton
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
@@ -80,6 +82,54 @@ fun CveSchemeCard(
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
             }
+        }
+    }
+}
+
+/**
+ * 内核模块选择卡（管理器固定为官方 KernelSU）：内置模块与自定义 .ko 二选一，
+ * 控件全部 MIUIx 原生（RadioButton / BasicComponent / TextButton）。
+ * 点内置行 = 恢复内置；点自定义行或「选择…」= 打开系统文件选择器。
+ */
+@Composable
+fun ModuleCard(
+    customModuleName: String?,
+    builtinLabel: String,
+    onPick: () -> Unit,
+    onClear: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Card(modifier = modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(vertical = 4.dp)) {
+            BasicComponent(
+                title = "内置官方 KernelSU",
+                summary = "$builtinLabel · 官方构建",
+                startAction = {
+                    RadioButton(
+                        selected = customModuleName == null,
+                        onClick = null,
+                        modifier = Modifier.padding(end = 6.dp),
+                    )
+                },
+                onClick = { if (customModuleName != null) onClear() },
+            )
+            BasicComponent(
+                title = "自定义 .ko",
+                summary = customModuleName ?: "未选择 · 点按从文件选择器添加",
+                startAction = {
+                    RadioButton(
+                        selected = customModuleName != null,
+                        onClick = null,
+                        modifier = Modifier.padding(end = 6.dp),
+                    )
+                },
+                endActions = {
+                    if (customModuleName != null) {
+                        TextButton(text = "清除", onClick = onClear)
+                    }
+                },
+                onClick = onPick,
+            )
         }
     }
 }

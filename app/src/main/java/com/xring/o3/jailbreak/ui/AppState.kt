@@ -69,6 +69,8 @@ class AppState {
     var scheme by mutableStateOf(CveScheme.CVE_98260)
     /** 管理器只有官方 KernelSU 一种；此处保留引擎需要的变体句柄。 */
     var variant by mutableStateOf(KsuManagerVariant.KERNELSU)
+    /** 自定义 .ko 显示名；null = 使用内置官方 KernelSU 模块（见 engine/CustomModule）。 */
+    var customModuleName by mutableStateOf<String?>(null)
     var managerState by mutableStateOf(KsuManagerState.NOT_INSTALLED)
     var managerVersion by mutableStateOf<String?>(null)
     var stageStates by mutableStateOf<Map<StagePhase, StageState>>(emptyMap())
@@ -104,6 +106,10 @@ class AppActions(
     val onCloseRun: () -> Unit,
     val onStart: () -> Unit,
     val onSelectScheme: (CveScheme) -> Unit,
+    /** 打开系统文件选择器添加自定义 .ko（SAF OpenDocument）。 */
+    val onPickCustomModule: () -> Unit,
+    /** 清除自定义 .ko，回内置官方 KernelSU 模块。 */
+    val onClearCustomModule: () -> Unit,
     val onClearLog: () -> Unit,
     val onCopyLog: () -> Unit,
     val onInstallManager: () -> Unit,

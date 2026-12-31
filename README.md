@@ -71,6 +71,9 @@ cd native && ./build.sh
 ## 已验证
 
 - `assembleDebug` 通过；APK 含 6 件 jniLibs helper 与 8 件资产（官方 KernelSU 单管理器）。
+- **自定义 .ko 模块**：方案页「内核模块」卡经系统文件选择器（SAF）添加，ELF 魔数与
+  大小上限校验后原子落盘私有目录；提权 P3 以自定义模块替换内置官方 KernelSU 模块
+  （ksufd 与管理器仍内置），「清除」回内置。编译通过，真机链路待验证。
 - **lhasa 真机**（10.209.31.97:5555，2608BPX34C，Android 17 / SDK 37，内核
   `6.18.21-android17-5-gc3cd730ba182-abogki587179908-4k`）：装机后主页闸门放行、
   绿钩亮起（kernelsu/ksufd 在 shell 域均 Live；App 域因 SELinux 读不到

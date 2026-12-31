@@ -15,8 +15,10 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.FileProvider
 import com.xring.o3.jailbreak.engine.CveScheme
+import com.xring.o3.jailbreak.engine.CustomModule
 import com.xring.o3.jailbreak.engine.LogBus
 import com.xring.o3.jailbreak.engine.PrivilegeEngine
 import com.xring.o3.jailbreak.engine.RootProbe
@@ -57,6 +59,25 @@ class MainActivity : ComponentActivity() {
     private val permissionResult =
         Shizuku.OnRequestPermissionResultListener { _, _ -> refreshShizuku() }
 
+    /** 自定义 .ko 选择：系统文件选择器返回 SAF URI 后校验并落私有目录。 */
+    private val pickCustomModule = registerForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        runCatching { CustomModule.save(this, uri) }
+            .onSuccess { name ->
+                val size = CustomModule.storeFile(this).length()
+                main.post { app.customModuleName = name }
+                LogBus.append("[+] 自定义 .ko 已保存：$name（${size}B）")
+                LogBus.append("[*] 下次提权 P3 将加载该模块，替换内置官方 KernelSU")
+                Toast.makeText(this, "自定义 .ko 已设置：$name", Toast.LENGTH_SHORT).show()
+            }
+            .onFailure { e ->
+                LogBus.append("[-] 自定义 .ko 保存失败：${e.message}")
+                Toast.makeText(this, "自定义 .ko 无效：${e.message}", Toast.LENGTH_LONG).show()
+            }
+    }
+
     private val actions = AppActions(
         onNav = { tab -> main.post { app.navTab = tab; app.runScreenOpen = false } },
         onOpenRun = { main.post { app.runScreenOpen = true } },
@@ -68,6 +89,12 @@ class MainActivity : ComponentActivity() {
                 if (app.variant !in scheme.variants) app.variant = scheme.variants.first()
                 refreshManagerState()
             }
+        },
+        onPickCustomModule = { pickCustomModule.launch(arrayOf("*/*")) },
+        onClearCustomModule = {
+            CustomModule.clear(this)
+            main.post { app.customModuleName = null }
+            LogBus.append("[*] 已恢复内置官方 KernelSU 模块")
         },
         onClearLog = { LogBus.clear() },
         onCopyLog = { copyLog() },
@@ -84,6 +111,12 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         engine = PrivilegeEngine(this)
         app.compat = checkDeviceCompat(Build.DEVICE, engine.kernelVersion())
+        // 自定义 .ko 状态同步：私有目录文件存在即启用（显示名仅供 UI 展示）。
+        app.customModuleName = if (CustomModule.isSet(this)) {
+            CustomModule.displayName(this) ?: CustomModule.storeFile(this).name
+        } else {
+            null
+        }
         // 默认方案在当前内核已修复时切到可用方案（如 lhasa 上 98260 已修 → 99491）。
         if (app.schemeKernelFixed(app.scheme)) {
             app.scheme = CveScheme.entries.first { app.schemeAvailable(it) }

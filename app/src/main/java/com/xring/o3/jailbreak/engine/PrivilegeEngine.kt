@@ -60,7 +60,7 @@ class PrivilegeEngine(private val context: Context) {
         }
 
         LogBus.append("[*] === 一键提权开始（纯 app 域，无 Shizuku） ===")
-        LogBus.append("[*] 方案=${scheme.cveId} 变体=${variant.displayName}")
+        LogBus.append("[*] 方案=${scheme.cveId} 管理器=${variant.displayName} 模块=${moduleSourceLabel(scheme, variant)}")
         LogBus.append("[*] ${scheme.primitive}")
 
         val libDir = requireNotNull(context.applicationInfo.nativeLibraryDir) { "nativeLibraryDir 为空" }
@@ -81,10 +81,11 @@ class PrivilegeEngine(private val context: Context) {
                 // 143204：App 域可跑（slabinfo 有降级路径 SHELL_SLAB_GATE）。
                 // 资产原子落盘到 filesDir（App 域可写；UMH root helper 可读任意路径）。
                 val ksuKo = File(filesDir, "ksu_variant.ko")
-                writeAssetAtomic(scheme.moduleAsset(variant), ksuKo)
+                val (moduleBytes, moduleLabel) = moduleSource(scheme, variant)
+                writeBytesAtomic(moduleBytes, ksuKo)
                 val ksufdKo = File(filesDir, "ksufd_variant.ko")
                 writeAssetAtomic(scheme.ksufdAsset(variant), ksufdKo)
-                LogBus.append("[*] 模块就绪：${scheme.moduleAsset(variant)} (${ksuKo.length()}B) + ${scheme.ksufdAsset(variant)} (${ksufdKo.length()}B)")
+                LogBus.append("[*] 模块就绪：$moduleLabel (${ksuKo.length()}B) + ${scheme.ksufdAsset(variant)} (${ksufdKo.length()}B)")
                 run143204(scheme, variant, libs, ksuKo, ksufdKo, filesDir, onStageChange)
             }
             else -> {
@@ -112,6 +113,8 @@ class PrivilegeEngine(private val context: Context) {
      * 98260 / 99491 / 64560：经 Shizuku 在 shell 域执行。exploit 编译期默认就读
      * /data/local/tmp 下的模块与 ksufd 路径，所以把二进制、模块、ksufd 推到
      * /data/local/tmp 同名位置后直接跑，无需 env 覆盖。内部重试由 exploit 自己完成。
+     * 模块字节来自 moduleSource：自定义 .ko 优先，否则内置资产（推到同一路径，
+     * exploit 无感知）。
      */
     private fun runSingleShizuku(
         scheme: CveScheme,
@@ -128,7 +131,9 @@ class PrivilegeEngine(private val context: Context) {
             LogBus.append("[-] 推送 exploit 失败：/data/local/tmp/$exploitName")
             return RunResult(false, EXIT_DEPLOY_FAILED, 1)
         }
-        if (!ShizukuShell.pushFile("/data/local/tmp/$moduleAsset", readAsset(moduleAsset))) {
+        val (moduleBytes, moduleLabel) = moduleSource(scheme, variant)
+        LogBus.append("[*] 模块来源：$moduleLabel")
+        if (!ShizukuShell.pushFile("/data/local/tmp/$moduleAsset", moduleBytes)) {
             LogBus.append("[-] 推送模块失败：$moduleAsset")
             return RunResult(false, EXIT_DEPLOY_FAILED, 1)
         }
@@ -156,6 +161,35 @@ class PrivilegeEngine(private val context: Context) {
 
     private fun readAsset(name: String): ByteArray =
         context.assets.open(name).use { it.readBytes() }
+
+    /**
+     * P3 模块来源：设置了自定义 .ko（engine/CustomModule）时优先使用，
+     * 否则用内置官方 KernelSU 资产。返回（字节，来源说明）。
+     */
+    private fun moduleSource(scheme: CveScheme, variant: KsuManagerVariant): Pair<ByteArray, String> {
+        if (CustomModule.isSet(context)) {
+            val custom = CustomModule.storeFile(context)
+            return custom.readBytes() to
+                "自定义 .ko（${CustomModule.displayName(context) ?: custom.name}）"
+        }
+        return readAsset(scheme.moduleAsset(variant)) to "内置 ${scheme.moduleAsset(variant)}"
+    }
+
+    private fun moduleSourceLabel(scheme: CveScheme, variant: KsuManagerVariant): String =
+        if (CustomModule.isSet(context)) {
+            "自定义 .ko（${CustomModule.displayName(context) ?: "custom_module.ko"}）"
+        } else {
+            "内置 ${scheme.moduleAsset(variant)}"
+        }
+
+    private fun writeBytesAtomic(bytes: ByteArray, dst: File) {
+        val tmp = File(dst.parentFile, dst.name + ".tmp")
+        tmp.writeBytes(bytes)
+        if (!tmp.renameTo(dst)) {
+            if (dst.exists()) dst.delete()
+            tmp.renameTo(dst)
+        }
+    }
 
     /**
      * 143204：自动多轮重试（参考实现 6 轮），每轮换端口段与 CPU 组合避免
