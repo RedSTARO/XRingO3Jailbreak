@@ -600,6 +600,16 @@ static unsigned int g_fd_flush_bump_cap = 32768U;
 static int g_fd_shrink_restore = 1;
 static unsigned long g_fd_spares_max = 16384UL;
 static bool g_fd_wd_config_done;
+/* FD_WD background scheduler (lhasa100 port-B wave 3): a worker thread
+ * offloads retired spray fds to the keeper and shrinks an over-grown flush
+ * pool off the critical path.  Inert unless FD_WD_BACKGROUND is set; the
+ * mutex serialises it against the main path's fd_wd/shrink call sites. */
+static pthread_mutex_t g_fd_wd_lock = PTHREAD_MUTEX_INITIALIZER;
+static int g_fd_wd_background;
+static unsigned int g_fd_wd_interval_ms = 100U;
+static unsigned int g_fd_wd_seen_count;
+static pthread_t g_fd_wd_thread;
+static bool g_fd_wd_thread_started;
 
 static void full_fd_wd_init(void)
 {
@@ -632,12 +642,25 @@ static void full_fd_wd_init(void)
 	e = getenv("SPARES_MAX");
 	if (e != NULL && e[0] != '\0')
 		g_fd_spares_max = strtoul(e, NULL, 0);
+	e = getenv("FD_WD_BACKGROUND");
+	if (e != NULL && e[0] != '\0')
+		g_fd_wd_background = atoi(e) != 0;
+	e = getenv("FD_WD_INTERVAL_MS");
+	if (e != NULL && e[0] != '\0') {
+		unsigned long v = strtoul(e, NULL, 0);
+
+		if (v == 0UL || v > 1000UL)
+			v = 100UL;
+		g_fd_wd_interval_ms = (unsigned int)v;
+	}
 	fprintf(stderr,
 		"FD_WD_CFG spares_to_keeper=%d retired_to_keeper=%d "
-		"flush_bump_cap=%u shrink_restore=%d spares_max=%lu\n",
+		"flush_bump_cap=%u shrink_restore=%d spares_max=%lu "
+		"background=%d interval_ms=%u\n",
 		g_fd_spares_to_keeper, g_fd_retired_to_keeper,
 		g_fd_flush_bump_cap, g_fd_shrink_restore,
-		g_fd_spares_max);
+		g_fd_spares_max, g_fd_wd_background,
+		g_fd_wd_interval_ms);
 }
 
 /* FD_WD_OFFLOAD: offload the predrain spare fds.  When FD_SPARES_TO_KEEPER
@@ -1199,12 +1222,14 @@ static void spray_close_all(void)
 		spray_fds_live = false;
 	}
 	if (retired_spray_fds != NULL) {
+		pthread_mutex_lock(&g_fd_wd_lock);
 		fd_wd_dispose_retired(retired_spray_fds,
 				     (unsigned int)retired_spray_count);
 		free(retired_spray_fds);
 		retired_spray_fds = NULL;
 		retired_spray_count = 0;
 		retired_spray_cap = 0;
+		pthread_mutex_unlock(&g_fd_wd_lock);
 	}
 	spray_active = 0;
 }
@@ -1248,6 +1273,7 @@ static int spray_prepare(const int reclaim_cpus[FULL_RECLAIM_CPU_COUNT])
 			size_t drop = excess > retired_spray_count ?
 				retired_spray_count : excess;
 
+			pthread_mutex_lock(&g_fd_wd_lock);
 			if (g_fd_retired_to_keeper) {
 				fd_wd_dispose_retired(retired_spray_fds,
 						     (unsigned int)drop);
@@ -1262,6 +1288,7 @@ static int spray_prepare(const int reclaim_cpus[FULL_RECLAIM_CPU_COUNT])
 					(retired_spray_count - drop) *
 					sizeof(*retired_spray_fds));
 			retired_spray_count -= drop;
+			pthread_mutex_unlock(&g_fd_wd_lock);
 			fprintf(stderr,
 				"SPRAY_RETIRED_TRIM closed=%zu kept=%zu max=%u\n",
 				drop, retired_spray_count,
@@ -2123,6 +2150,32 @@ static int full_fd_wd_shrink_flush(void)
 	fprintf(stderr, "FD_WD_FLUSH_SHRINK from=%u to=%u armed_was=%u\n",
 		from, to, armed_was);
 	return 0;
+}
+
+/* FD_WD background scheduler (lhasa100 port-B wave 3): offloads retired
+ * spray fds to the keeper and shrinks an over-grown flush pool off the
+ * critical path.  Inert unless FD_WD_BACKGROUND is set.  Serialised with
+ * the main path through g_fd_wd_lock; the seen-count watermark avoids
+ * re-offloading a batch the main path has not grown past. */
+static void *full_fd_wd_thread(void *opaque)
+{
+	(void)opaque;
+
+	while (!stopping()) {
+		pthread_mutex_lock(&g_fd_wd_lock);
+		if (g_fd_retired_to_keeper && retired_spray_fds != NULL &&
+		    retired_spray_count > g_fd_wd_seen_count) {
+			unsigned int n = (unsigned int)retired_spray_count;
+
+			fd_wd_dispose_retired(retired_spray_fds, n);
+			g_fd_wd_seen_count = n;
+		}
+		if (g_fd_shrink_restore)
+			(void)full_fd_wd_shrink_flush();
+		pthread_mutex_unlock(&g_fd_wd_lock);
+		usleep((useconds_t)g_fd_wd_interval_ms * 1000U);
+	}
+	return NULL;
 }
 #define FLUSH_POOL_CHUNK 8192U
 
@@ -4070,6 +4123,9 @@ int main(int argc, char **argv)
 	install_signal_handlers();
 	full_bc_config_init();
 	full_fd_wd_init();
+	if (g_fd_wd_background &&
+	    pthread_create(&g_fd_wd_thread, NULL, full_fd_wd_thread, NULL) == 0)
+		g_fd_wd_thread_started = true;
 	global_deadline_ns = monotonic_ns() + UINT64_C(1800000000000);
 	if (selftest) {
 		if (map_work_pages() != 0)
@@ -4393,7 +4449,9 @@ int main(int argc, char **argv)
 						done_b = false;
 					} else if (done_b) {
 						decoy_dispose_after_purge(&stage.decoys);
+						pthread_mutex_lock(&g_fd_wd_lock);
 						(void)full_fd_wd_shrink_flush();
+						pthread_mutex_unlock(&g_fd_wd_lock);
 					}
 				}
 			}
@@ -4464,7 +4522,9 @@ stage_b_done:;
 					}
 					if (marker_seen) {
 						decoy_dispose_after_purge(&stage.decoys);
+						pthread_mutex_lock(&g_fd_wd_lock);
 						(void)full_fd_wd_shrink_flush();
+						pthread_mutex_unlock(&g_fd_wd_lock);
 						break;
 					}
 					fprintf(stderr,
