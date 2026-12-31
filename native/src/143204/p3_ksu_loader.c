@@ -50,7 +50,7 @@
 #define KSU_DISPLAY_NAME "KernelSU"
 #endif
 #ifndef KSU_MODULE_PATH
-#define KSU_MODULE_PATH "/data/local/tmp/kernelsu-violin.ko"
+#define KSU_MODULE_PATH "/data/local/tmp/kernelsu-lhasa.ko"
 #endif
 #ifndef KSUFD_MODULE_PATH
 #define KSUFD_MODULE_PATH "/data/local/tmp/ksufd.ko"
@@ -653,7 +653,7 @@ static void dump_caps(void)
 static unsigned long long kernel_slide;
 
 /*
- * violin 6.18.21-abogki553682993 的 UND 符号链接地址。
+ * O1 6.18.21-abogki553682993 的 UND 符号链接地址。
  * 运行时统一加 kernel_slide，把每条 UND 的 st_value 改成绝对地址。
  * 表由 98260 的 ksu_symbols.inc 里 v2 段抽取而来。
  */

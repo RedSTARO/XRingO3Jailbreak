@@ -147,7 +147,7 @@ fun RootStatusCard(
                     BasicComponent(
                         title = "内核/机型不符",
                         titleColor = BasicComponentDefaults.titleColor(MiuixTheme.colorScheme.onErrorContainer),
-                        summary = "需 *$TARGET_KERNEL_HINT 内核 + violin/jinghu/dijun 等玄戒机型",
+                        summary = "需 *$TARGET_KERNEL_HINT 内核 + lhasa（玄戒 O3）机型",
                         summaryColor = BasicComponentDefaults.summaryColor(MiuixTheme.colorScheme.onErrorContainer),
                         startAction = {
                             Icon(

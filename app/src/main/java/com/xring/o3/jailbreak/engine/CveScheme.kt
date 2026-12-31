@@ -123,7 +123,7 @@ enum class CveScheme(
     fun moduleAsset(v: KsuManagerVariant): String = when (this) {
         CVE_98260, CVE_99491, CVE_64560 -> v.moduleAsset
         CVE_143204 ->
-            if (v == KsuManagerVariant.KERNELSU) "kernelsu-violin-143204.ko" else v.moduleAsset
+            if (v == KsuManagerVariant.KERNELSU) "kernelsu-lhasa-143204.ko" else v.moduleAsset
     }
 
     fun ksufdAsset(v: KsuManagerVariant): String = when (this) {

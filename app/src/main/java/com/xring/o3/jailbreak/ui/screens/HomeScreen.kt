@@ -52,7 +52,7 @@ fun HomeScreen(app: AppState, actions: AppActions) {
             item {
                 WarningCard(
                     "当前内核 ${app.kernel} · 机型 ${Build.DEVICE}；需 *$TARGET_KERNEL_HINT 内核 + " +
-                        SUPPORTED_DEVICES.joinToString("/") + " 等玄戒机型（含 O3 机型）",
+                        SUPPORTED_DEVICES.joinToString("/") + " 玄戒 O3 机型",
                 )
             }
         }

@@ -19,7 +19,7 @@ enum class KsuManagerVariant(
     KERNELSU(
         key = "kernelsu",
         displayName = "KernelSU",
-        moduleAsset = "kernelsu-violin.ko",
+        moduleAsset = "kernelsu-lhasa.ko",
         managerAsset = "kernelsu-manager.apk",
         ksufdAsset = "ksufd.ko",
         ksudAsset = null,
@@ -30,7 +30,7 @@ enum class KsuManagerVariant(
     SUKISU(
         key = "sukisu",
         displayName = "SukiSU",
-        moduleAsset = "sukisu-violin.ko",
+        moduleAsset = "sukisu-lhasa.ko",
         managerAsset = "sukisu-manager.apk",
         ksufdAsset = "ksufd-sukisu.ko",
         ksudAsset = "ksud-sukisu",
@@ -41,7 +41,7 @@ enum class KsuManagerVariant(
     KSUNEXT(
         key = "ksunext",
         displayName = "KernelSU Next",
-        moduleAsset = "ksunext-violin.ko",
+        moduleAsset = "ksunext-lhasa.ko",
         managerAsset = "ksunext-manager.apk",
         ksufdAsset = "ksufd-ksunext.ko",
         ksudAsset = "ksud-ksunext",
@@ -52,7 +52,7 @@ enum class KsuManagerVariant(
     SEVENK(
         key = "7kimisu",
         displayName = "7kimisu",
-        moduleAsset = "7kimisu-violin.ko",
+        moduleAsset = "7kimisu-lhasa.ko",
         managerAsset = "7kimisu-manager.apk",
         ksufdAsset = "ksufd-7kimisu.ko",
         ksudAsset = "ksud-7k",
@@ -63,7 +63,7 @@ enum class KsuManagerVariant(
     NOVA(
         key = "nova",
         displayName = "SukiSU Nova",
-        moduleAsset = "nova-violin.ko",
+        moduleAsset = "nova-lhasa.ko",
         managerAsset = "nova-manager.apk",
         ksufdAsset = "ksufd-nova.ko",
         ksudAsset = "ksud-nova",

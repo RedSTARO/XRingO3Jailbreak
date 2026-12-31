@@ -1,5 +1,5 @@
-/* violin 6.18.21 GKI 的 UND 符号链接地址；运行时加 kernel_slide。
- * v1 对应 abogki538445360（OS4.0.0.14 及更早），v2 对应 abogki553682993（OS4.0.5.0 起）。
+/* O1/O3 6.18.21 GKI 的 UND 符号链接地址；运行时加 kernel_slide。
+ * v1 对应 abogki538445360（OS4.0.0.14 及更早），v2 对应 abogki553682993（OS4.0.5.0 起），v3 对应 abogki587179908（lhasa OS4.0.100.3 起）。
  * 表里是四个 Root 方案导入符号的并集，两张表条目与顺序必须一致。 */
 struct ksu_symbol {
     const char *name;
@@ -815,7 +815,7 @@ static const struct ksu_symbol *ksu_symbols = ksu_symbols_v1;
  * v3（lhasa abogki587179908）比 v1/v2 多 3 个符号：官方 KernelSU ko
  * 32767 引用 anon_inode_getfd / fsnotify_destroy_group / mutex_trylock，
  * 三表长度不再相同，按所选表动态计数（ksu_sym_count 随内核选择同步设置）。
- * v1/v2（violin 旧 build）暂无这 3 个符号地址；anon_inode_getfd 与
+ * v1/v2（O1 旧 build）暂无这 3 个符号地址；anon_inode_getfd 与
  * mutex_trylock 可经内核导出表解析，fsnotify_destroy_group 未导出。
  */
 static size_t ksu_sym_count = sizeof(ksu_symbols_v1) / sizeof(ksu_symbols_v1[0]);

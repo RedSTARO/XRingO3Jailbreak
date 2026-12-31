@@ -88,18 +88,18 @@ build_99491() {
         -o "$OUT/xr99491-$key" "$SRC/99491/xr99491.c"
 }
 
-build_99491 kernelsu "KernelSU"      kernelsu-violin.ko
-build_99491 sukisu   "SukiSU"        sukisu-violin.ko
-build_99491 ksunext  "KernelSU Next" ksunext-violin.ko
-build_99491 7kimisu  "7kimisu"       7kimisu-violin.ko
-build_99491 nova     "SukiSU Nova"   nova-violin.ko
+build_99491 kernelsu "KernelSU"      kernelsu-lhasa.ko
+build_99491 sukisu   "SukiSU"        sukisu-lhasa.ko
+build_99491 ksunext  "KernelSU Next" ksunext-lhasa.ko
+build_99491 7kimisu  "7kimisu"       7kimisu-lhasa.ko
+build_99491 nova     "SukiSU Nova"   nova-lhasa.ko
 
 # ---------------------------------------------------------------------------
 # CVE-2026-143204 —— 三个独立静态二进制（纯 app 域 UMH 链）。
 # 选项照抄 native/appdomain_umh/build.sh：
 #   libexploit_umh  <- appdomain_umh/uar_61821.c + appdomain_umh/profile.c
 #                      （-DPHONE_SAFE -pthread；GPL-2.0-only）
-#   libviolinhelper <- appdomain_umh/violin_ksu_helper.c（GPL-2.0-only）
+#   xr143204-helper <- appdomain_umh/lhasa_ksu_helper.c（GPL-2.0-only）
 #   libksuloader    <- p3_ksu_loader.c（独立可执行程序，helper 经 execv 调用，
 #                      不静态链入任何 GPL 代码；Apache-2.0）
 # ---------------------------------------------------------------------------
@@ -116,7 +116,7 @@ echo "[143204] umh chain engine"
 echo "[143204] UMH root helper"
 "$CC" -O2 -DPHONE_SAFE -static -Wall \
     -o "$OUT/xr143204-helper" \
-    "$SRC/143204/appdomain_umh/violin_ksu_helper.c"
+    "$SRC/143204/appdomain_umh/lhasa_ksu_helper.c"
 
 echo "[143204] shadow-table KSU loader"
 "$CC" -O2 -static -Wall -Wno-unused-function \

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
- * CVE-2026-143204 — XRING O1 (violin, 6.18.21 g284297031c53) UMH finishing helper.
+ * CVE-2026-143204 — Xring O3 (lhasa, 6.18.21 gc3cd730ba182) UMH finishing helper.
  *
  * Derived from AwesomeHyper/CVE-2026-143204 src/umh_ksu_helper.c
  * Copyright (C) 2026 Yunnijian, License: GPL-2.0-only.
  * Modifications (2026-12-24, ChaYeWuu):
- *   - Replaced FinaSU/ksud `late-load` invocation with exec of the violin
+ *   - Replaced FinaSU/ksud `late-load` invocation with exec of the O3
  *     shadow-syscall-table KSU loader (`libksuloader.so`, invoked with
- *     <slide_hex> <kernelsu-violin.ko> <ksufd.ko>).  Loader stdout/stderr are
+ *     <slide_hex> <kernelsu-lhasa.ko> <ksufd.ko>).  Loader stdout/stderr are
  *     captured through a memfd so logs written after KSU restores Enforcing
  *     are still preserved in the mmap'd marker.
  *   - Root keeper (`hb-root-hold`, pidfd_getfd duplication of all `kfd-hold*`
@@ -424,12 +424,12 @@ int main(int argc, char **argv)
 	{
 		const char *mslash = strrchr(marker, '/');
 		if (mslash != NULL) {
-			snprintf(ksu_ko, sizeof(ksu_ko), "%.*s/kernelsu-violin.ko",
+			snprintf(ksu_ko, sizeof(ksu_ko), "%.*s/kernelsu-lhasa.ko",
 				 (int)(mslash - marker), marker);
 			snprintf(ksufd_ko, sizeof(ksufd_ko), "%.*s/ksufd.ko",
 				 (int)(mslash - marker), marker);
 		} else {
-			snprintf(ksu_ko, sizeof(ksu_ko), "kernelsu-violin.ko");
+			snprintf(ksu_ko, sizeof(ksu_ko), "kernelsu-lhasa.ko");
 			snprintf(ksufd_ko, sizeof(ksufd_ko), "ksufd.ko");
 		}
 	}
@@ -591,7 +591,7 @@ int main(int argc, char **argv)
 		int mfd;
 
 		snprintf(slide_hex, sizeof(slide_hex), "%llx", slide);
-		logline("VIOLIN_SLIDE=0x%llx ksu_ko=%s ksufd_ko=%s\n",
+		logline("O3_SLIDE=0x%llx ksu_ko=%s ksufd_ko=%s\n",
 			slide, ksu_ko, ksufd_ko);
 		mfd = (int)syscall(__NR_memfd_create, "vksulog", 0U);
 		pid_t pid = fork();
